@@ -114,9 +114,10 @@
     }
     .stop-right {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
+      justify-content: flex-end;
       gap: 8px;
-      text-align: right;
     }
     .status-pill {
       display: inline-flex;
@@ -228,7 +229,7 @@
     const msgBox = document.getElementById("messageBox");
     const updBox = document.getElementById("updatedBox");
 
-    window.__tramTelemetry = { active: false, delaySec: 0 };
+    window.__tramTelemetry = { active: false, delaySec: 0, updatedAt: null };
 
     onValue(ref(db, "tram"), (snap) => {
       const data = snap.val();
@@ -275,8 +276,8 @@
 
   <script>
     (function () {
-      const STOP_STEP_SEC = 30;      // odstęp między przystankami w sekundach
-      const DWELL_STEP_SEC = 30;     // postój: odjazd = przyjazd + 30 s
+      const STOP_STEP_SEC = 30;       // odstęp między przystankami w sekundach
+      const DWELL_STEP_SEC = 30;      // postój: odjazd = przyjazd + 30 s
       const DELAY_THRESHOLD_SEC = 30; // od ilu sekund uznajemy przystanek za opóźniony
 
       const DIRECTIONS = {
@@ -290,12 +291,4 @@
             { name: "Źródłowa", travelSec: STOP_STEP_SEC },
             { name: "Park Staromiejski", travelSec: STOP_STEP_SEC },
             { name: "Legionów / Gdańska", travelSec: STOP_STEP_SEC },
-            { name: "Zielona / Kościuszki", travelSec: STOP_STEP_SEC },
-            { name: "Mickiewicza / Kościuszki", travelSec: STOP_STEP_SEC },
-            { name: "Ratuszowa / Piotrkowska", travelSec: STOP_STEP_SEC },
-            { name: "Plac Niepodległości", travelSec: STOP_STEP_SEC }
-          ]
-        },
-        to_polnocna: {
-          label: "Plac Niepodległości → Północna",
-          departures: ["12:30:00", "13:30:00", "14:30:00", "15:30:00", "16:30:
+            { name: "Zielona / Kościuszki
