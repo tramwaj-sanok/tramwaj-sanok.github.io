@@ -21,9 +21,8 @@
     }
     .page {
       min-height: 100dvh;
-      height: 100dvh;
       display: grid;
-      grid-template-rows: auto minmax(380px, 1fr) auto;
+      grid-template-rows: auto minmax(380px, 56dvh) auto auto;
       gap: 10px;
       padding: 12px;
       max-width: 1240px;
@@ -81,7 +80,7 @@
       z-index: 500;
       padding: 6px 10px;
       border-radius: 8px;
-      background: rgba(9, 13, 20, 0.88);
+      background: rgba(9, 13, 20, 0.9);
       border: 1px solid #334155;
       font-size: 12px;
       color: #fde68a;
@@ -102,6 +101,60 @@
       gap: 3px;
     }
     .info-card strong { font-size: 15px; }
+    .timetable-card {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: #111827;
+      border: 1px solid #1e293b;
+      display: grid;
+      gap: 10px;
+    }
+    .timetable-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .timetable-head h2 { margin: 0; font-size: 16px; }
+    .courses-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px;
+    }
+    .course-pill {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #090d14;
+      border: 1px solid #1e293b;
+      display: grid;
+      gap: 3px;
+      font-size: 13px;
+    }
+    .course-pill.is-current {
+      border-color: #22d3ee;
+      background: #0b2433;
+    }
+    .course-pill .time { font-weight: 800; color: #facc15; }
+    .stops-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .stop-chip {
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: #090d14;
+      border: 1px solid #334155;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .stop-chip.is-active {
+      background: #0e7490;
+      border-color: #22d3ee;
+      color: #fff;
+      font-weight: 700;
+    }
     .mono { font-variant-numeric: tabular-nums; }
   </style>
 </head>
@@ -126,7 +179,7 @@
 
     <section class="info-bar">
       <div class="info-card">
-        <span class="sub">Linia i kierunek</span>
+        <span class="sub">Bieżący kurs</span>
         <strong id="routeInfo">T01/ · Łódź Fabryczna</strong>
       </div>
       <div class="info-card">
@@ -137,6 +190,15 @@
         <span class="sub">Status i odchyłka</span>
         <strong id="statusInfo" class="mono">OFF · 00:00</strong>
       </div>
+    </section>
+
+    <section class="timetable-card">
+      <div class="timetable-head">
+        <h2>Rozkład jazdy</h2>
+        <span id="timetableMeta" class="sub">Ładowanie rozkładu...</span>
+      </div>
+      <div id="coursesGrid" class="courses-grid"></div>
+      <div id="stopsStrip" class="stops-strip"></div>
     </section>
   </div>
 
@@ -185,6 +247,378 @@
       mapNotice.style.display = text ? "block" : "none";
     }
 
-    if (typeof window.L === "undefined") {
-      showMapNotice("Nie udało się załadować biblioteki Leaflet.");
-      throw new Error
+    let map = null;
+    let lodzBounds = null;
+    let stopsLayer = null;
+    let tramMarker = null;
+
+    const tramIcon = typeof window.L !== "undefined" ? L.divIcon({
+      className: "",
+      html: `<div style="
+        width:22px;height:22px;border-radius:50%;
+        background:#facc15;border:3px solid #0f172a;
+        box-shadow:0 0 0 5px rgba(250,204,21,0.35);
+      "></div>`,
+      iconSize: [22, 22],
+      iconAnchor: [11, 11]
+    }) : null;
+
+    function initMap() {
+      if (typeof window.L === "undefined") {
+        showMapNotice("Nie udało się załadować Leaflet — sprawdź połączenie z CDN.");
+        return;
+      }
+      try {
+        lodzBounds = L.latLngBounds(LODZ_SW, LODZ_NE);
+        map = L.map("map", {
+          center: LODZ_CENTER,
+          zoom: 13,
+          minZoom: 12,
+          maxZoom: 19,
+          maxBounds: lodzBounds,
+          maxBoundsViscosity: 1.0
+        });
+
+        const tileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap"
+        });
+        let tileErrors = 0;
+        tileLayer.on("tileerror", () => {
+          tileErrors += 1;
+          if (tileErrors >= 3) {
+            showMapNotice("Kafelki OSM nie ładują się — aktywne granice Łodzi i pinezki.");
+          }
+        });
+        tileLayer.on("tileload", () => {
+          if (tileErrors > 0) showMapNotice("");
+        });
+        tileLayer.addTo(map);
+
+        L.rectangle(lodzBounds, {
+          color: "#38bdf8",
+          weight: 1.5,
+          dashArray: "6 6",
+          fill: false,
+          interactive: false
+        }).addTo(map);
+
+        stopsLayer = L.layerGroup().addTo(map);
+        syncMapSize(true);
+      } catch (err) {
+        console.error("Map init error:", err);
+        showMapNotice("Błąd inicjalizacji mapy.");
+      }
+    }
+
+    let followTram = true;
+    let showStops = true;
+    let hasCenteredOnTram = false;
+    let stopsCache = {};
+    let scheduleCache = FALLBACK_SCHEDULE;
+    let tramState = { active: false, lat: null, lng: null, delaySec: 0 };
+
+    function syncMapSize(fitIfIdle = false) {
+      if (!map) return;
+      map.invalidateSize({ animate: false });
+      if (fitIfIdle && !tramMarker && lodzBounds) {
+        map.fitBounds(lodzBounds, { padding: [12, 12], animate: false });
+      }
+    }
+
+    function isInLodz(lat, lng) {
+      return (
+        typeof lat === "number" &&
+        typeof lng === "number" &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= LODZ_SW[0] && lat <= LODZ_NE[0] &&
+        lng >= LODZ_SW[1] && lng <= LODZ_NE[1]
+      );
+    }
+
+    function distanceMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function toSec(hms) {
+      const [h = 0, m = 0, s = 0] = String(hms || "0:0:0").split(":").map(Number);
+      return h * 3600 + m * 60 + s;
+    }
+
+    function fromSec(sec) {
+      const n = ((Math.round(sec) % 86400) + 86400) % 86400;
+      return [
+        String(Math.floor(n / 3600)).padStart(2, "0"),
+        String(Math.floor((n % 3600) / 60)).padStart(2, "0"),
+        String(n % 60).padStart(2, "0")
+      ].join(":");
+    }
+
+    function fmtSignedMMSS(sec) {
+      const sign = sec > 0 ? "+" : sec < 0 ? "-" : "";
+      const abs = Math.abs(Math.round(sec));
+      return `${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+    }
+
+    function renderStops() {
+      if (!stopsLayer) return;
+      stopsLayer.clearLayers();
+      if (!showStops) return;
+      Object.values(stopsCache || {}).forEach((s) => {
+        if (!s || !isInLodz(s.lat, s.lng)) return;
+        const m = L.circleMarker([s.lat, s.lng], {
+          radius: 6,
+          color: "#0f172a",
+          weight: 2,
+          fillColor: "#38bdf8",
+          fillOpacity: 0.9
+        }).addTo(stopsLayer);
+        m.bindTooltip(`${s.name} (±${s.toleranceSec ?? TOLERANCE_SEC}s)`);
+      });
+    }
+
+    function focusTram(lat, lng, force = false) {
+      if (!map || !isInLodz(lat, lng)) return;
+      const clamped = L.latLng(
+        Math.min(Math.max(lat, LODZ_SW[0]), LODZ_NE[0]),
+        Math.min(Math.max(lng, LODZ_SW[1]), LODZ_NE[1])
+      );
+
+      if (!tramMarker) {
+        tramMarker = L.marker(clamped, { icon: tramIcon || undefined, zIndexOffset: 1000 }).addTo(map);
+        tramMarker.bindTooltip("Tramwaj (GPS)");
+      } else {
+        tramMarker.setLatLng(clamped);
+      }
+
+      map.invalidateSize({ animate: false });
+
+      if (force || (followTram && !hasCenteredOnTram)) {
+        map.setView(clamped, Math.max(map.getZoom(), TRAM_ZOOM), { animate: true });
+        hasCenteredOnTram = true;
+      } else if (followTram) {
+        map.panTo(clamped, { animate: true });
+      }
+    }
+
+    function removeTramMarker() {
+      if (tramMarker && map) {
+        map.removeLayer(tramMarker);
+      }
+      tramMarker = null;
+      hasCenteredOnTram = false;
+    }
+
+    function findNearestStopByCoords(lat, lng) {
+      if (!isInLodz(lat, lng)) return null;
+      let best = null;
+      Object.values(stopsCache || {}).forEach((s) => {
+        if (!s || !isInLodz(s.lat, s.lng)) return;
+        const d = distanceMeters(lat, lng, s.lat, s.lng);
+        if (!best || d < best.dist) {
+          best = { name: s.name, dist: d, tol: s.toleranceSec ?? TOLERANCE_SEC };
+        }
+      });
+      return best;
+    }
+
+    function buildCoursesList() {
+      const dirsObj = scheduleCache?.directions && typeof scheduleCache.directions === "object"
+        ? scheduleCache.directions
+        : scheduleCache;
+      const list = [];
+      Object.entries(dirsObj || {}).forEach(([key, dir]) => {
+        if (!dir || typeof dir !== "object") return;
+        const deps = Array.isArray(dir.departures)
+          ? dir.departures
+          : dir.departures ? Object.values(dir.departures) : [];
+        const stops = Array.isArray(dir.stops)
+          ? dir.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
+          : ["Pl. Wolności", "Piotrkowska Centrum", "Łódź Fabryczna"];
+
+        deps.forEach((start) => {
+          const startSec = toSec(start);
+          const stopTimes = stops.map((name, idx) => {
+            const dep = startSec + idx * (STOP_STEP_SEC + DWELL_STEP_SEC) + DWELL_STEP_SEC;
+            return { name, dep };
+          });
+          const endSec = stopTimes.length ? stopTimes[stopTimes.length - 1].dep : startSec + 60;
+          list.push({
+            key,
+            line: dir.line || "T01/",
+            label: dir.label || key,
+            startSec,
+            endSec,
+            stops: stopTimes
+          });
+        });
+      });
+      return list.sort((a, b) => a.startSec - b.startSec);
+    }
+
+    function renderTimetableAndStatus() {
+      const now = new Date();
+      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      const delay = typeof tramState.delaySec === "number" ? tramState.delaySec : 0;
+
+      document.getElementById("clockLine").textContent =
+        `${fromSec(nowSec)} · ${tramState.active ? "Sygnał GPS aktywny" : "Brak aktywnego GPS"}`;
+
+      const courses = buildCoursesList();
+      const currentCourse =
+        courses.find((c) => nowSec >= c.startSec && nowSec <= c.endSec) ||
+        courses.find((c) => nowSec < c.startSec) ||
+        courses[courses.length - 1] ||
+        null;
+
+      const coursesGrid = document.getElementById("coursesGrid");
+      const stopsStrip = document.getElementById("stopsStrip");
+      const timetableMeta = document.getElementById("timetableMeta");
+
+      if (!currentCourse) {
+        document.getElementById("routeInfo").textContent = "Brak kursu";
+        document.getElementById("stopInfo").textContent = "—";
+        timetableMeta.textContent = "Brak wpisów w rozkładzie";
+        coursesGrid.innerHTML = "";
+        stopsStrip.innerHTML = "";
+      } else {
+        document.getElementById("routeInfo").textContent =
+          `${currentCourse.line} · ${currentCourse.label}`;
+
+        let stopIdx = currentCourse.stops.findIndex((s) => nowSec <= s.dep + delay);
+        if (stopIdx === -1) stopIdx = currentCourse.stops.length - 1;
+
+        const nearestPin = tramState.active && isInLodz(tramState.lat, tramState.lng)
+          ? findNearestStopByCoords(tramState.lat, tramState.lng)
+          : null;
+
+        let activeStopName = currentCourse.stops[stopIdx]?.name || "—";
+        let stopLabel = `${stopIdx + 1}/${currentCourse.stops.length} · ${activeStopName}`;
+
+        if (nearestPin && nearestPin.dist <= 180) {
+          const matchedIdx = currentCourse.stops.findIndex(
+            (s) => s.name.toLowerCase() === nearestPin.name.toLowerCase()
+          );
+          if (matchedIdx !== -1) stopIdx = matchedIdx;
+          activeStopName = nearestPin.name;
+          stopLabel = `${nearestPin.name} (${Math.round(nearestPin.dist)} m)`;
+        }
+
+        document.getElementById("stopInfo").textContent = stopLabel;
+        timetableMeta.textContent =
+          `Kurs ${fromSec(currentCourse.startSec)}–${fromSec(currentCourse.endSec)} · odjazd przystanku: ${fromSec((currentCourse.stops[stopIdx]?.dep || currentCourse.startSec) + delay)}`;
+
+        coursesGrid.innerHTML = courses.map((c) => {
+          const isCur = c === currentCourse;
+          return `
+            <div class="course-pill ${isCur ? "is-current" : ""}">
+              <span class="time mono">${fromSec(c.startSec)} → ${fromSec(c.endSec)}</span>
+              <span>${c.line} ${c.label}</span>
+            </div>
+          `;
+        }).join("");
+
+        stopsStrip.innerHTML = currentCourse.stops.map((s, idx) => {
+          const isAct = idx === stopIdx || s.name.toLowerCase() === activeStopName.toLowerCase();
+          return `
+            <span class="stop-chip ${isAct ? "is-active" : ""}">
+              ${idx + 1}. ${s.name} <span class="mono">(${fromSec(s.dep + delay).slice(0, 5)})</span>
+            </span>
+          `;
+        }).join("");
+      }
+
+      const stateTxt =
+        delay > TOLERANCE_SEC ? "OPÓŹNIONY" :
+        delay < -TOLERANCE_SEC ? "PRZED CZASEM" : "PLANOWY";
+      document.getElementById("statusInfo").textContent =
+        `${tramState.active ? "LIVE" : "OFF"} · ${fmtSignedMMSS(delay)} · ${stateTxt}`;
+    }
+
+    const followBtn = document.getElementById("followBtn");
+    followBtn.addEventListener("click", () => {
+      followTram = !followTram;
+      followBtn.textContent = `Śledź pinezkę: ${followTram ? "ON" : "OFF"}`;
+      followBtn.classList.toggle("active", followTram);
+      if (followTram && tramMarker) {
+        const ll = tramMarker.getLatLng();
+        focusTram(ll.lat, ll.lng, true);
+      }
+    });
+
+    document.getElementById("fitLodzBtn").addEventListener("click", () => {
+      followTram = false;
+      followBtn.textContent = "Śledź pinezkę: OFF";
+      followBtn.classList.remove("active");
+      syncMapSize(true);
+    });
+
+    const toggleStopsBtn = document.getElementById("toggleStopsBtn");
+    toggleStopsBtn.addEventListener("click", () => {
+      showStops = !showStops;
+      toggleStopsBtn.textContent = `Przystanki admina: ${showStops ? "ON" : "OFF"}`;
+      toggleStopsBtn.classList.toggle("active", showStops);
+      renderStops();
+    });
+
+    initMap();
+    renderTimetableAndStatus();
+    setInterval(renderTimetableAndStatus, 1000);
+
+    window.addEventListener("resize", () => syncMapSize(false));
+    window.addEventListener("load", () => {
+      syncMapSize(true);
+      setTimeout(() => syncMapSize(true), 250);
+    });
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(() => syncMapSize(false));
+      ro.observe(document.getElementById("map"));
+    }
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+
+      onValue(ref(db, "tram"), (snap) => {
+        const d = snap.val() || {};
+        tramState = {
+          active: Boolean(d.active),
+          lat: typeof d.lat === "number" ? d.lat : null,
+          lng: typeof d.lng === "number" ? d.lng : null,
+          delaySec: typeof d.delaySec === "number" ? d.delaySec : 0
+        };
+        if (d.active && isInLodz(d.lat, d.lng)) {
+          focusTram(d.lat, d.lng, !hasCenteredOnTram);
+        } else {
+          removeTramMarker();
+          syncMapSize(true);
+        }
+        renderTimetableAndStatus();
+      });
+
+      onValue(ref(db, "stops"), (snap) => {
+        stopsCache = snap.val() || {};
+        renderStops();
+        renderTimetableAndStatus();
+      });
+
+      onValue(ref(db, "schedule"), (snap) => {
+        const val = snap.val();
+        if (val) scheduleCache = val;
+        renderTimetableAndStatus();
+      });
+    } catch (err) {
+      console.error("Firebase error:", err);
+      showMapNotice("Błąd połączenia z bazą Firebase.");
+    }
+  </script>
+</body>
+</html>
