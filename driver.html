@@ -48,6 +48,14 @@
     .lcd-stop-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #34d399; }
     .lcd-stop-main { font-size: clamp(20px, 3.4vw, 28px); font-weight: 700; color: #ecfdf5; }
     .lcd-stop-times { font-size: clamp(16px, 2.6vw, 22px); color: #6ee7b7; }
+    .lcd-delta-row {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+      background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 10px; padding: 10px 12px; font-size: 14px;
+    }
+    .badge-departed { color: #fde68a; font-weight: 800; }
+    .badge-boarding { color: #38bdf8; font-weight: 800; }
+    .badge-eta { color: #a7f3d0; font-weight: 700; }
     .lcd-meta { font-size: 12px; color: #6ee7b7; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 
     .prompt-box {
@@ -83,9 +91,13 @@
         <span id="lcdClock" class="lcd-clock mono">--:--:--</span>
       </div>
       <div>
-        <div class="lcd-stop-label">Przystanek</div>
+        <div id="lcdStopLabel" class="lcd-stop-label">Przystanek</div>
         <div id="lcdStop" class="lcd-stop-main">—</div>
         <div id="lcdStopTimes" class="lcd-stop-times mono">--:--:-- (--:--:--)</div>
+      </div>
+      <div class="lcd-delta-row mono">
+        <span id="lcdEtaNext" class="badge-eta">Następny przystanek: —</span>
+        <span id="lcdDepartureStatus" class="badge-departed">Status: —</span>
       </div>
       <div class="lcd-meta">
         <span id="lcdPaxLine">Mapa pasażera: —</span>
@@ -140,6 +152,10 @@
     const STOP_STEP_SEC = 30;
     const DWELL_STEP_SEC = 30;
     const TERMINAL_RADIUS_M = 160;
+    const PIN_APPROACH_RADIUS_M = 90;  // zbliżenie do pinezki -> ODJEŻDŻA
+    const PIN_DEPART_RADIUS_M = 120;   // oddalenie od pinezki po obsłudze -> ODJECHAŁ
+    const DEPARTED_GRACE_SEC = 15;     // fallback czasowy bez GPS/pinezki
+    const MOVE_SPEED_MPS = 1.5;
 
     const app = initializeApp(firebaseConfig);
 
@@ -159,6 +175,7 @@
     let watchId = null;
     let delaySec = 0;
     let tramPos = null;
+    let tramSpeedMps = 0;
     let stopsMap = {};
     let courses = [];
     let currentCourseIndex = -1;
@@ -168,6 +185,8 @@
     let pendingNextIndex = null;
     let dismissedNextIndex = null;
     let lastPublishedCourseId = "";
+    let lastTimingPublishTs = 0;
+    let visitedStopKeys = new Set();
     let unsubs = [];
 
     function loggedOutStorageKey(uid) {
@@ -226,6 +245,21 @@
         String(Math.floor((n % 3600) / 60)).padStart(2, "0"),
         String(n % 60).padStart(2, "0")
       ].join(":");
+    }
+
+    function formatDurationHuman(sec) {
+      const abs = Math.abs(Math.round(sec));
+      const m = Math.floor(abs / 60);
+      const s = abs % 60;
+      if (m === 0) return `${s} s`;
+      return `${m} min ${String(s).padStart(2, "0")} s`;
+    }
+
+    function formatSignedDelta(sec) {
+      const rounded = Math.round(sec);
+      if (rounded === 0) return "o czasie (0 s)";
+      const sign = rounded > 0 ? "+" : "-";
+      return `${sign}${formatDurationHuman(rounded)} ${rounded > 0 ? "po czasie" : "przed czasem"}`;
     }
 
     function buildCourses(scheduleVal) {
@@ -340,321 +374,75 @@
       return { atTerminal: dist <= Math.max(TERMINAL_RADIUS_M, coords.tol), dist: Math.round(dist), name: lastStop.name };
     }
 
-    function syncCoursesAndPrompt(nowSec) {
-      if (!courses.length) {
-        currentCourseIndex = -1;
-        pendingNextIndex = null;
-        coursePrompt.classList.remove("visible");
-        return null;
-      }
-
-      if (courseLoggedOut || !courseActivatedByUser) {
-        pendingNextIndex = null;
-        coursePrompt.classList.remove("visible");
-        return null;
-      }
-
-      if (currentCourseIndex < 0 || currentCourseIndex >= courses.length) {
-        const activeIdx = courses.findIndex((c) => nowSec >= c.startSec && nowSec <= c.endSec);
-        const upcomingIdx = courses.findIndex((c) => nowSec < c.startSec);
-        currentCourseIndex = activeIdx !== -1 ? activeIdx : (upcomingIdx !== -1 ? upcomingIdx : courses.length - 1);
-        courseSelect.value = String(currentCourseIndex);
-      }
-
-      const currentCourse = courses[currentCourseIndex];
-      publishActiveCourseToTram(currentCourse);
-
-      const nextIdx = currentCourseIndex + 1 < courses.length ? currentCourseIndex + 1 : -1;
-      const termCheck = isAtTerminal(currentCourse);
-      const atEnd = typeof termCheck === "object" && termCheck.atTerminal;
-
-      document.getElementById("lcdTerminalState").textContent = typeof termCheck === "object"
-        ? `Punkt końcowy (${termCheck.name}): ${atEnd ? "TAK" : `NIE (${termCheck.dist} m)`}`
-        : "Punkt końcowy: brak pinezki";
-
-      if (!manualLock && nextIdx !== -1 && nowSec >= courses[nextIdx].startSec) {
-        if (atEnd && dismissedNextIndex !== nextIdx) {
-          pendingNextIndex = nextIdx;
-          const nextC = courses[nextIdx];
-          promptDetails.textContent =
-            `Pinezka w punkcie końcowym (${termCheck.name}). Kolejny kurs: Linia ${nextC.lineCode} · Kierunek ${nextC.label} (mapa: ${nextC.passengerLine}).`;
-          coursePrompt.classList.add("visible");
-        } else {
-          pendingNextIndex = null;
-          coursePrompt.classList.remove("visible");
-        }
-      } else {
-        pendingNextIndex = null;
-        coursePrompt.classList.remove("visible");
-      }
-
-      return currentCourse;
-    }
-
-    function renderLcd() {
-      const now = new Date();
-      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-      document.getElementById("lcdClock").textContent = fromSec(nowSec);
-
-      const course = syncCoursesAndPrompt(nowSec);
-      if (!course) {
-        document.getElementById("lcdDirection").textContent = "BRAK KURSU";
-        document.getElementById("lcdStop").textContent = "—";
-        document.getElementById("lcdStopTimes").textContent = "--:--:-- (--:--:--)";
-        document.getElementById("lcdPaxLine").textContent = "Mapa pasażera: —";
-        return;
-      }
-
-      document.getElementById("lcdDirection").textContent =
-        `Linia ${course.lineCode || "—"} · Kierunek ${course.label}`;
-      document.getElementById("lcdPaxLine").textContent =
-        `Mapa pasażera: ${course.passengerLine || "—"}`;
-
-      const stops = course.stops;
+    function computeCourseTiming(course, nowSec) {
+      const stops = course.stops || [];
       if (!stops.length) {
-        document.getElementById("lcdStop").textContent = "Brak przystanków";
-        document.getElementById("lcdStopTimes").textContent = `${fromSec(course.startSec)} (${fromSec(course.startSec + delaySec)})`;
-        return;
+        const diff = nowSec - (course.startSec + delaySec);
+        const departed = diff >= DEPARTED_GRACE_SEC;
+        return {
+          stopIndex: -1,
+          stopName: "Brak przystanków",
+          schedSec: course.startSec,
+          etaSec: course.startSec + delaySec,
+          phase: departed ? "departed" : "eta",
+          departed,
+          boarding: false,
+          secondsToNext: Math.max(0, course.startSec + delaySec - nowSec),
+          departureDeltaSec: diff,
+          labelText: departed ? "Przystanek · ODJECHAŁ" : "Następny przystanek",
+          etaText: departed ? "ODJECHAŁ" : `za ${formatDurationHuman(course.startSec + delaySec - nowSec)}`,
+          statusText: departed ? `ODJECHAŁ (${formatSignedDelta(diff)})` : `Oczekiwanie (${formatSignedDelta(-diff)})`
+        };
       }
 
-      let stopIdx = stops.findIndex((s) => nowSec <= s.schedSec + delaySec);
-      if (stopIdx === -1) stopIdx = stops.length - 1;
-      const stop = stops[stopIdx];
-      document.getElementById("lcdStop").textContent = `${stopIdx + 1}/${stops.length} · ${stop.name}`;
-      document.getElementById("lcdStopTimes").textContent =
-        `${fromSec(stop.schedSec)} (${fromSec(stop.schedSec + delaySec)})`;
-    }
+      const hasGps = Boolean(tramPos?.active && isInLodz(tramPos.lat, tramPos.lng));
+      const isMoving = Boolean(hasGps && tramSpeedMps >= MOVE_SPEED_MPS);
 
-    courseSelect.addEventListener("change", () => {
-      const idx = Number(courseSelect.value);
-      if (!Number.isNaN(idx) && courses[idx]) {
-        courseLoggedOut = false;
-        courseActivatedByUser = true;
-        if (currentUserId) writeLoggedOutFlag(currentUserId, false);
-        currentCourseIndex = idx;
-        manualLock = true;
-        dismissedNextIndex = null;
-        pendingNextIndex = null;
-        coursePrompt.classList.remove("visible");
-        publishActiveCourseToTram(courses[idx], true);
-        renderLcd();
-      }
-    });
-
-    document.getElementById("confirmNextBtn").addEventListener("click", () => {
-      if (pendingNextIndex !== null) {
-        courseLoggedOut = false;
-        courseActivatedByUser = true;
-        if (currentUserId) writeLoggedOutFlag(currentUserId, false);
-        currentCourseIndex = pendingNextIndex;
-        manualLock = false;
-        pendingNextIndex = null;
-        dismissedNextIndex = null;
-        coursePrompt.classList.remove("visible");
-        rebuildCourseSelect();
-        publishActiveCourseToTram(courses[currentCourseIndex], true);
-        renderLcd();
-      }
-    });
-
-    document.getElementById("stayCurrentBtn").addEventListener("click", () => {
-      dismissedNextIndex = pendingNextIndex;
-      pendingNextIndex = null;
-      coursePrompt.classList.remove("visible");
-    });
-
-    function stopGps() {
-      if (watchId !== null && "geolocation" in navigator) {
-        navigator.geolocation.clearWatch(watchId);
-        watchId = null;
-      }
-      tramPos = null;
-      document.getElementById("lcdGps").textContent = "GPS: OFF";
-      if (authRef?.currentUser && dbRef) {
-        update(ref(dbRef, "tram"), { active: false, updatedAt: Date.now() }).catch(() => {});
-      }
-    }
-
-    async function logoutCourse() {
-      stopGps();
-      courseLoggedOut = true;
-      courseActivatedByUser = false;
-      pendingNextIndex = null;
-      dismissedNextIndex = null;
-      lastPublishedCourseId = "";
-      coursePrompt.classList.remove("visible");
-
-      if (currentUserId) writeLoggedOutFlag(currentUserId, true);
-      if (authRef?.currentUser && dbRef) {
-        await update(ref(dbRef, "tram"), {
-          active: false,
-          courseActive: false,
-          courseLoggedOut: true,
-          lat: null,
-          lng: null,
-          speed: null,
-          activeDirectionKey: null,
-          lineCode: null,
-          directionLabel: null,
-          passengerLine: null,
-          updatedAt: Date.now()
-        }).catch(() => {});
-      }
-
-      selectLineZeroCourse();
-      renderLcd();
-    }
-
-    document.getElementById("logoutCourseBtn").addEventListener("click", logoutCourse);
-
-    document.getElementById("gpsStartBtn").addEventListener("click", () => {
-      if (!("geolocation" in navigator) || !authRef?.currentUser || !dbRef) return;
-      stopGps();
-      courseLoggedOut = false;
-      courseActivatedByUser = true;
-      if (currentUserId) writeLoggedOutFlag(currentUserId, false);
-      document.getElementById("lcdGps").textContent = "GPS: INIT...";
-      const activeCourse = courses[currentCourseIndex];
-      publishActiveCourseToTram(activeCourse, true);
-
-      watchId = navigator.geolocation.watchPosition(
-        (pos) => {
-          if (!authRef?.currentUser || !dbRef) return;
-          const { latitude: lat, longitude: lng, speed } = pos.coords;
-          const course = courses[currentCourseIndex] || activeCourse;
-          tramPos = { active: true, lat, lng };
-          document.getElementById("lcdGps").textContent = "GPS: LIVE";
-          update(ref(dbRef, "tram"), {
-            active: true,
-            courseActive: true,
-            courseLoggedOut: false,
-            lat,
-            lng,
-            speed: typeof speed === "number" ? speed : 0,
-            delaySec,
-            activeDirectionKey: course?.directionKey || null,
-            lineCode: course?.lineCode || null,
-            directionLabel: course?.label || null,
-            passengerLine: course?.passengerLine || null,
-            updatedAt: Date.now()
-          }).catch(() => {});
-          renderLcd();
-        },
-        (err) => { document.getElementById("lcdGps").textContent = `GPS: ERR (${err.code})`; },
-        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
-      );
-    });
-
-    document.getElementById("gpsStopBtn").addEventListener("click", stopGps);
-
-    document.querySelectorAll("[data-delay]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const delta = Number(btn.dataset.delay);
-        delaySec = delta === 0 ? 0 : delaySec + delta;
-        document.getElementById("delayLabel").textContent = `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
-        if (authRef?.currentUser && dbRef) {
-          update(ref(dbRef, "tram"), { delaySec, updatedAt: Date.now() }).catch(() => {});
-        }
-        renderLcd();
+      // Sprawdź odległość do pinezek przystanków w kursie
+      const distances = stops.map((s, idx) => {
+        const coords = findStopCoords(s.name);
+        if (!hasGps || !coords) return { idx, dist: null };
+        return { idx, dist: distanceMeters(tramPos.lat, tramPos.lng, coords.lat, coords.lng) };
       });
-    });
 
-    setInterval(renderLcd, 1000);
-
-    await initAuthGuard(app, {
-      authView,
-      panelView: consoleView,
-      loginForm,
-      emailInput: document.getElementById("emailInput"),
-      passwordInput: document.getElementById("passwordInput"),
-      loginBtn,
-      loginError,
-      logoutBtn: document.getElementById("logoutBtn"),
-      persistMode: "session",
-      onAuthenticated: async (auth, db, user) => {
-        authRef = auth;
-        dbRef = db;
-        currentUserId = user.uid;
-
-        unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
-        unsubs = [];
-
-        courseLoggedOut = readLoggedOutFlag(user.uid);
-        courseActivatedByUser = !courseLoggedOut;
-        selectLineZeroCourse();
-
-        try {
-          const token = await user.getIdToken();
-          document.getElementById("jwtBadge").textContent = `JWT: OK (${token.slice(0, 8)}…)`;
-        } catch (_) {
-          document.getElementById("jwtBadge").textContent = "JWT: ERR";
+      // Jeśli jesteśmy blisko pinezki, oznacz ten przystanek jako odwiedzony (w bieżącym kursie)
+      distances.forEach(({ idx, dist }) => {
+        if (dist !== null && dist <= PIN_APPROACH_RADIUS_M) {
+          visitedStopKeys.add(`${course.id}__${idx}`);
         }
+      });
 
-        unsubs.push(
-          onValue(ref(db, "schedule"), (snap) => {
-            const prevKey = currentCourseIndex >= 0 ? (courses[currentCourseIndex]?.directionKey || "") : "";
-            courses = buildCourses(snap.val() || {});
-            if (courseLoggedOut || !courseActivatedByUser) {
-              selectLineZeroCourse();
-            } else if (prevKey) {
-              const matchedIdx = courses.findIndex((c) => c.directionKey === prevKey);
-              currentCourseIndex = matchedIdx !== -1 ? matchedIdx : findLineZeroIndex();
-              rebuildCourseSelect();
-            } else {
-              currentCourseIndex = findLineZeroIndex();
-              rebuildCourseSelect();
-            }
-            dismissedNextIndex = null;
-            lastPublishedCourseId = "";
-            renderLcd();
-          }),
-          onValue(ref(db, "stops"), (snap) => {
-            stopsMap = snap.val() || {};
-            renderLcd();
-          }),
-          onValue(ref(db, "tram"), (snap) => {
-            const d = snap.val() || {};
-            if (typeof d.delaySec === "number") {
-              delaySec = d.delaySec;
-              document.getElementById("delayLabel").textContent = `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
-            }
-            if (d.courseLoggedOut === true || d.courseActive === false) {
-              courseLoggedOut = true;
-              courseActivatedByUser = false;
-              writeLoggedOutFlag(user.uid, true);
-              selectLineZeroCourse();
-            } else if (d.courseActive === true && d.activeDirectionKey) {
-              courseLoggedOut = false;
-              courseActivatedByUser = true;
-              writeLoggedOutFlag(user.uid, false);
-              const matchedIdx = courses.findIndex((c) => c.directionKey === d.activeDirectionKey);
-              if (matchedIdx !== -1) {
-                currentCourseIndex = matchedIdx;
-                rebuildCourseSelect();
-              }
-            }
-            if (isInLodz(d.lat, d.lng)) {
-              tramPos = { active: Boolean(d.active), lat: d.lat, lng: d.lng };
-              document.getElementById("lcdGps").textContent = d.active ? "GPS: LIVE" : "GPS: OFF";
-            } else {
-              tramPos = null;
-              document.getElementById("lcdGps").textContent = "GPS: OFF";
-            }
-            renderLcd();
-          })
-        );
-      },
-      onLoggedOut: async () => {
-        unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
-        unsubs = [];
-        currentUserId = null;
-        document.getElementById("jwtBadge").textContent = "JWT: —";
-        stopGps();
-      },
-      onForcedLogout: () => {
-        loginError.textContent = "Konto zostało zalogowane na innym urządzeniu. Sesja została wylogowana.";
+      // Znajdź najbliższą pinezkę w strefie ODJEŻDŻA
+      const nearPin = distances
+        .filter((d) => d.dist !== null && d.dist <= PIN_APPROACH_RADIUS_M)
+        .sort((a, b) => a.dist - b.dist)[0];
+
+      // Znajdź ostatni odwiedzony przystanek, od którego się już oddaliliśmy
+      let lastDepartedPinIdx = -1;
+      for (let i = stops.length - 1; i >= 0; i--) {
+        const key = `${course.id}__${i}`;
+        const d = distances[i]?.dist;
+        if (visitedStopKeys.has(key) && (d === null || d >= PIN_DEPART_RADIUS_M)) {
+          lastDepartedPinIdx = i;
+          break;
+        }
       }
-    });
-  </script>
-</body>
-</html>
+
+      let idx = 0;
+      let phase = "eta"; // "eta" | "boarding" | "departed"
+      let pinDist = null;
+
+      if (nearPin) {
+        idx = nearPin.idx;
+        phase = "boarding";
+        pinDist = Math.round(nearPin.dist);
+      } else if (lastDepartedPinIdx !== -1) {
+        const nextAfterDepart = lastDepartedPinIdx + 1;
+        const nearNext = nextAfterDepart < stops.length ? distances[nextAfterDepart] : null;
+        if (nearNext && nearNext.dist !== null && nearNext.dist <= PIN_APPROACH_RADIUS_M) {
+          idx = nextAfterDepart;
+          phase = "boarding";
+          pinDist = Math.round(nearNext.dist);
+        } else {
+          idx = lastDepartedPinIdx;
+          phase = "depart
