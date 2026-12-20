@@ -35,11 +35,7 @@
       background: #111827;
       border: 1px solid #1e293b;
     }
-    header h1 {
-      margin: 0;
-      font-size: 19px;
-      font-weight: 800;
-    }
+    header h1 { margin: 0; font-size: 19px; font-weight: 800; }
     .clock {
       font-variant-numeric: tabular-nums;
       font-size: 18px;
@@ -63,16 +59,14 @@
       font-size: 13px;
       cursor: pointer;
     }
-    button.active {
-      background: #2563eb;
-      border-color: #60a5fa;
-    }
+    button.active { background: #2563eb; border-color: #60a5fa; }
     #map {
       height: 410px;
       width: 100%;
       border-radius: 14px;
       border: 1px solid #334155;
       overflow: hidden;
+      background: #0f172a;
     }
     .panel {
       border: 1px solid #334155;
@@ -97,10 +91,7 @@
       display: grid;
       gap: 6px;
     }
-    .stops-list {
-      display: grid;
-      gap: 7px;
-    }
+    .stops-list { display: grid; gap: 7px; }
     .stop-row {
       display: flex;
       flex-wrap: wrap;
@@ -113,9 +104,7 @@
       border-left: 4px solid #4ade80;
       cursor: pointer;
     }
-    .stop-row:hover {
-      background: #172033;
-    }
+    .stop-row:hover { background: #172033; }
     .badge {
       padding: 3px 9px;
       border-radius: 999px;
@@ -126,12 +115,9 @@
     .badge.ontime { background: #14532d; color: #bbf7d0; }
     .badge.delayed { background: #7c2d12; color: #fed7aa; }
     .badge.early { background: #1e3a8a; color: #bfdbfe; }
-    .meta {
-      font-size: 12px;
-      color: #94a3b8;
-      font-variant-numeric: tabular-nums;
-    }
+    .meta { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
     .mono { font-variant-numeric: tabular-nums; }
+    .err { color: #fca5a5; }
   </style>
 </head>
 <body>
@@ -168,10 +154,7 @@
     </section>
   </div>
 
-  <script
-    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    crossorigin=""
-  ></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
@@ -186,50 +169,33 @@
       appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-
     const STOP_STEP_SEC = 30;
     const DWELL_STEP_SEC = 30;
     const DEFAULT_TOLERANCE_SEC = 30;
 
-    const DIRECTIONS = {
+    const FALLBACK_DIRECTIONS = {
       to_plac: {
         label: "Północna → Plac Niepodległości",
         departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
         stops: [
-          "Północna",
-          "Franciszkańska / Smugowa",
-          "Wojska Polskiego",
-          "Źródłowa",
-          "Park Staromiejski",
-          "Legionów / Gdańska",
-          "Zielona / Kościuszki",
-          "Mickiewicza / Kościuszki",
-          "Ratuszowa / Piotrkowska",
-          "Plac Niepodległości"
+          "Północna", "Franciszkańska / Smugowa", "Wojska Polskiego", "Źródłowa",
+          "Park Staromiejski", "Legionów / Gdańska", "Zielona / Kościuszki",
+          "Mickiewicza / Kościuszki", "Ratuszowa / Piotrkowska", "Plac Niepodległości"
         ]
       },
       to_polnocna: {
         label: "Plac Niepodległości → Północna",
         departures: ["12:30:00", "13:30:00", "14:30:00", "15:30:00", "16:30:00"],
         stops: [
-          "Plac Niepodległości",
-          "Ratuszowa / Piotrkowska",
-          "Mickiewicza / Kościuszki",
-          "Zielona / Kościuszki",
-          "Legionów / Gdańska",
-          "Park Staromiejski",
-          "Źródłowa",
-          "Wojska Polskiego",
-          "Franciszkańska / Smugowa",
-          "Północna"
+          "Plac Niepodległości", "Ratuszowa / Piotrkowska", "Mickiewicza / Kościuszki",
+          "Zielona / Kościuszki", "Legionów / Gdańska", "Park Staromiejski",
+          "Źródłowa", "Wojska Polskiego", "Franciszkańska / Smugowa", "Północna"
         ]
       }
     };
 
     function toSec(hms) {
-      const [h = 0, m = 0, s = 0] = String(hms).split(":").map(Number);
+      const [h = 0, m = 0, s = 0] = String(hms || "0:0:0").split(":").map(Number);
       return h * 3600 + m * 60 + s;
     }
 
@@ -252,17 +218,38 @@
     function distanceMeters(lat1, lng1, lat2, lng2) {
       const R = 6371000;
       const toRad = (d) => (d * Math.PI) / 180;
-      const dLat = toRad(lat2 - lat1);
-      const dLng = toRad(lng2 - lng1);
       const a =
-        Math.sin(dLat / 2) ** 2 +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+        Math.sin(toRad(lat2 - lat1) / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(toRad(lng2 - lng1) / 2) ** 2;
       return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    function buildCourses() {
+    function normalizeDirections(raw) {
+      if (!raw || typeof raw !== "object") return FALLBACK_DIRECTIONS;
+      const src = raw.directions && typeof raw.directions === "object" ? raw.directions : raw;
+      const out = {};
+      for (const [key, val] of Object.entries(src)) {
+        if (!val || typeof val !== "object") continue;
+        const deps = Array.isArray(val.departures)
+          ? val.departures
+          : val.departures && typeof val.departures === "object"
+            ? Object.values(val.departures)
+            : [];
+        const stops = Array.isArray(val.stops)
+          ? val.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
+          : val.stops && typeof val.stops === "object"
+            ? Object.values(val.stops).map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
+            : [];
+        if (deps.length && stops.length) {
+          out[key] = { label: val.label || key, departures: deps, stops };
+        }
+      }
+      return Object.keys(out).length ? out : FALLBACK_DIRECTIONS;
+    }
+
+    function buildCourses(directions) {
       const list = [];
-      Object.values(DIRECTIONS).forEach((dir) => {
+      Object.values(directions).forEach((dir) => {
         dir.departures.forEach((start) => {
           let cursor = toSec(start);
           const stops = dir.stops.map((name, idx) => {
@@ -282,47 +269,59 @@
       return list.sort((a, b) => a.startSec - b.startSec);
     }
 
-    const COURSES = buildCourses();
+    // Mapa (bezpieczna inicjalizacja)
+    let map = null;
+    let tramMarker = null;
+    let stopMarkersLayer = null;
+    const mapEl = document.getElementById("map");
+
+    if (typeof window.L !== "undefined") {
+      map = L.map(mapEl).setView([49.555, 22.207], 14);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(map);
+      tramMarker = L.circleMarker([49.555, 22.207], {
+        radius: 10, color: "#0f172a", weight: 3, fillColor: "#facc15", fillOpacity: 1
+      }).addTo(map).bindTooltip("Tramwaj", { direction: "top" });
+      stopMarkersLayer = L.layerGroup().addTo(map);
+      setTimeout(() => map.invalidateSize(), 200);
+    } else {
+      mapEl.innerHTML = '<div style="padding:16px;" class="err">Nie udało się załadować biblioteki Leaflet (sprawdź blokowanie skryptów / adblock).</div>';
+    }
+
     const courseSelect = document.getElementById("courseSelect");
-    COURSES.forEach((c, i) => {
-      const opt = document.createElement("option");
-      opt.value = i;
-      opt.textContent = `${fromSec(c.startSec)} · ${c.direction}`;
-      courseSelect.appendChild(opt);
-    });
-
-    // Mapa Leaflet
-    const map = L.map("map").setView([49.555, 22.207], 14);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap"
-    }).addTo(map);
-
-    const tramMarker = L.circleMarker([49.555, 22.207], {
-      radius: 10,
-      color: "#0f172a",
-      weight: 3,
-      fillColor: "#facc15",
-      fillOpacity: 1
-    }).addTo(map).bindTooltip("Tramwaj", { direction: "top" });
-
-    const stopMarkersLayer = L.layerGroup().addTo(map);
-
-    // Stan aplikacji
+    const adminPinsBtn = document.getElementById("adminPinsBtn");
     const urlParams = new URLSearchParams(location.search);
+
     let showAdminPins = urlParams.get("admin") === "1";
     let autoCourse = true;
     let manualCourseIdx = 0;
     let selectedStopName = null;
-
+    let activeDirections = FALLBACK_DIRECTIONS;
+    let courses = buildCourses(activeDirections);
     let tramState = { active: false, lat: null, lng: null, delaySec: 0 };
-    let stopsDb = {}; // { [key]: { name, lat, lng, toleranceSec } }
+    let stopsDb = {};
 
-    const adminPinsBtn = document.getElementById("adminPinsBtn");
+    function rebuildCourseSelect(keepIndex = 0) {
+      courses = buildCourses(activeDirections);
+      courseSelect.innerHTML = "";
+      courses.forEach((c, i) => {
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = `${fromSec(c.startSec)} · ${c.direction}`;
+        courseSelect.appendChild(opt);
+      });
+      manualCourseIdx = Math.min(keepIndex, Math.max(0, courses.length - 1));
+      courseSelect.value = String(manualCourseIdx);
+    }
+
     function syncAdminPinsBtn() {
       adminPinsBtn.textContent = `Pinezki admina: ${showAdminPins ? "ON" : "OFF"}`;
       adminPinsBtn.classList.toggle("active", showAdminPins);
     }
+
+    rebuildCourseSelect(0);
     syncAdminPinsBtn();
 
     adminPinsBtn.addEventListener("click", () => {
@@ -344,28 +343,10 @@
       render();
     });
 
-    onValue(ref(db, "tram"), (snap) => {
-      const d = snap.val() || {};
-      tramState = {
-        active: Boolean(d.active),
-        lat: typeof d.lat === "number" ? d.lat : null,
-        lng: typeof d.lng === "number" ? d.lng : null,
-        delaySec: typeof d.delaySec === "number" ? d.delaySec : 0
-      };
-      if (tramState.lat !== null && tramState.lng !== null) {
-        tramMarker.setLatLng([tramState.lat, tramState.lng]);
-      }
-      render();
-    });
-
-    onValue(ref(db, "stops"), (snap) => {
-      stopsDb = snap.val() || {};
-      render();
-    });
-
     function findStopGeo(name) {
-      const entries = Object.values(stopsDb || {});
-      return entries.find((s) => s && s.name === name && typeof s.lat === "number" && typeof s.lng === "number") || null;
+      return Object.values(stopsDb || {}).find(
+        (s) => s && s.name === name && typeof s.lat === "number" && typeof s.lng === "number"
+      ) || null;
     }
 
     function computeStopTiming(stop, nowSec) {
@@ -374,12 +355,154 @@
 
       let distMeters = null;
       let gpsAdjustSec = 0;
-      if (
-        tramState.active &&
-        geo &&
-        tramState.lat !== null &&
-        tramState.lng !== null
-      ) {
+      if (tramState.active && geo && tramState.lat !== null && tramState.lng !== null) {
         distMeters = distanceMeters(tramState.lat, tramState.lng, geo.lat, geo.lng);
-        // Delikatna korekta ETA na podstawie odległości (przy ok. 5 m/s ~ 18 km/h)
-        gpsAdjustSec = Math.round
+        gpsAdjustSec = Math.round(distMeters / 5);
+      }
+
+      const schedDep = stop.dep;
+      const liveDep = tramState.active ? schedDep + tramState.delaySec : schedDep;
+      const diffSec = (tramState.active ? liveDep : schedDep) - schedDep;
+
+      let status = { cls: "ontime", label: "PLANOWY" };
+      if (diffSec > tol) status = { cls: "delayed", label: "OPÓŹNIONY" };
+      else if (diffSec < -tol) status = { cls: "early", label: "PRZED CZASEM" };
+
+      const untilSec = (tramState.active ? liveDep + gpsAdjustSec : schedDep) - nowSec;
+      return { geo, tol, distMeters, schedDep, liveDep, untilSec, status };
+    }
+
+    function pickCourseIdx(nowSec) {
+      const liveIdx = courses.findIndex((c) => nowSec >= c.startSec && nowSec <= c.endSec);
+      if (liveIdx !== -1) return liveIdx;
+      const nextIdx = courses.findIndex((c) => nowSec < c.startSec);
+      return nextIdx !== -1 ? nextIdx : courses.length - 1;
+    }
+
+    function renderSelectedPopup(course, nowSec) {
+      const box = document.getElementById("selectedStopBox");
+      const stop = course.stops.find((s) => s.name === selectedStopName);
+      if (!stop) return;
+      const t = computeStopTiming(stop, nowSec);
+      const etaLabel = !tramState.active
+        ? "Transmisja GPS wyłączona (rozkład planowy)"
+        : t.untilSec >= 0 ? `Za około: ${fmtDuration(t.untilSec)}` : `Odjechał ${fmtDuration(t.untilSec)} temu`;
+      const distLabel = t.distMeters !== null ? ` · odległość: ${Math.round(t.distMeters)} m` : "";
+
+      box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:16px;">${stop.name}</strong>
+          <span class="badge ${t.status.cls}">${t.status.label}</span>
+        </div>
+        <div class="mono" style="font-size:14px;">
+          Planowy odjazd: <strong>${fromSec(t.schedDep)}</strong> · Szacowany: <strong>${fromSec(t.liveDep)}</strong>
+        </div>
+        <div class="meta">${etaLabel}${distLabel} · tolerancja: ±${t.tol} s</div>
+      `;
+    }
+
+    function render() {
+      const now = new Date();
+      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      document.getElementById("clockBox").textContent = fromSec(nowSec);
+      document.getElementById("liveStatus").textContent =
+        `Telemetria: ${tramState.active ? "LIVE" : "OFF"} · opóźnienie: ${tramState.delaySec >= 0 ? "+" : ""}${tramState.delaySec} s`;
+
+      const courseIdx = autoCourse ? pickCourseIdx(nowSec) : manualCourseIdx;
+      const course = courses[courseIdx] || courses[0];
+      if (!course) return;
+      courseSelect.value = String(courseIdx);
+
+      document.getElementById("dirTitle").textContent = `Kierunek: ${course.direction}`;
+      document.getElementById("courseRange").textContent = `Kurs ${fromSec(course.startSec)} – ${fromSec(course.endSec)}`;
+
+      if (stopMarkersLayer) stopMarkersLayer.clearLayers();
+      const listEl = document.getElementById("stopsList");
+      listEl.innerHTML = "";
+
+      course.stops.forEach((stop, i) => {
+        const t = computeStopTiming(stop, nowSec);
+
+        if (showAdminPins && t.geo && stopMarkersLayer) {
+          const marker = L.circleMarker([t.geo.lat, t.geo.lng], {
+            radius: 7, color: "#0f172a", weight: 2, fillColor: "#38bdf8", fillOpacity: 0.95
+          }).addTo(stopMarkersLayer);
+          marker.bindPopup(
+            `<strong>${i + 1}. ${stop.name}</strong><br/>` +
+            `Plan: ${fromSec(t.schedDep)} · Szac.: ${fromSec(t.liveDep)}<br/>` +
+            `Za ile: ${t.untilSec >= 0 ? fmtDuration(t.untilSec) : "po odjeździe"}<br/>` +
+            `Status: <strong>${t.status.label}</strong> (tol. ±${t.tol} s)`
+          );
+          marker.on("click", () => {
+            selectedStopName = stop.name;
+            renderSelectedPopup(course, nowSec);
+          });
+        }
+
+        const etaShort = !tramState.active
+          ? "rozkład"
+          : t.untilSec >= 0 ? `za ${fmtDuration(t.untilSec)}` : `${fmtDuration(t.untilSec)} temu`;
+
+        const row = document.createElement("div");
+        row.className = "stop-row";
+        row.style.borderLeftColor =
+          t.status.cls === "delayed" ? "#fb923c" : t.status.cls === "early" ? "#60a5fa" : "#4ade80";
+        row.innerHTML = `
+          <div>
+            <strong>${i + 1}. ${stop.name}</strong>
+            <div class="meta">plan ${fromSec(t.schedDep)} · szac. ${fromSec(t.liveDep)} · ${etaShort}</div>
+          </div>
+          <span class="badge ${t.status.cls}">${t.status.label}</span>
+        `;
+        row.addEventListener("click", () => {
+          selectedStopName = stop.name;
+          renderSelectedPopup(course, nowSec);
+          if (t.geo && map) map.panTo([t.geo.lat, t.geo.lng]);
+        });
+        listEl.appendChild(row);
+      });
+
+      if (selectedStopName) renderSelectedPopup(course, nowSec);
+    }
+
+    render();
+    setInterval(render, 1000);
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+
+      onValue(ref(db, "tram"), (snap) => {
+        const d = snap.val() || {};
+        tramState = {
+          active: Boolean(d.active),
+          lat: typeof d.lat === "number" ? d.lat : null,
+          lng: typeof d.lng === "number" ? d.lng : null,
+          delaySec: typeof d.delaySec === "number" ? d.delaySec : 0
+        };
+        if (tramMarker && tramState.lat !== null && tramState.lng !== null) {
+          tramMarker.setLatLng([tramState.lat, tramState.lng]);
+        }
+        render();
+      });
+
+      onValue(ref(db, "stops"), (snap) => {
+        stopsDb = snap.val() || {};
+        render();
+      });
+
+      onValue(ref(db, "schedule"), (snap) => {
+        const val = snap.val();
+        if (val) {
+          activeDirections = normalizeDirections(val);
+          rebuildCourseSelect(manualCourseIdx);
+          render();
+        }
+      });
+    } catch (e) {
+      document.getElementById("liveStatus").innerHTML =
+        `<span class="err">Firebase błąd: ${e.message}</span>`;
+    }
+  </script>
+</body>
+</html>
