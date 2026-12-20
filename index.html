@@ -3,132 +3,166 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tablica pasażera — Tramwaj</title>
+  <title>Mapa tramwaju — Tablica pasażera</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
   <style>
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
-      min-height: 100vh;
+      width: 100%;
+      height: 100%;
       background: #070b11;
       color: #f8fafc;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
     }
-    .wrap {
-      max-width: 900px;
-      margin: 0 auto;
-      padding: 18px;
-      display: grid;
-      gap: 14px;
+    #map {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: #0b1220;
     }
-    .board {
-      background: #071913;
-      border: 2px solid #10b981;
-      border-radius: 16px;
-      padding: 20px;
-      display: grid;
-      gap: 12px;
-    }
-    .top-row {
+
+    .top-hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 1000;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      border-bottom: 1px solid rgba(16, 185, 129, 0.35);
-      padding-bottom: 10px;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
     }
-    .line-dir {
-      font-size: clamp(22px, 4vw, 34px);
+    .hud-card {
+      pointer-events: auto;
+      background: rgba(7, 25, 19, 0.92);
+      border: 2px solid #10b981;
+      border-radius: 12px;
+      padding: 8px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .hud-line {
+      font-size: 16px;
       font-weight: 800;
       color: #a7f3d0;
     }
-    .clock {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: clamp(20px, 3.4vw, 28px);
-      font-weight: 800;
+    .hud-status {
+      font-size: 12px;
       color: #6ee7b7;
-      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
-    .current-stop {
-      font-size: clamp(18px, 3vw, 26px);
-      font-weight: 700;
+    .hud-btn {
+      pointer-events: auto;
+      background: #111827;
       color: #ecfdf5;
+      border: 1px solid #10b981;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
     }
-    .status-line {
-      font-size: 14px;
-      color: #6ee7b7;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    .hud-btn.active {
+      background: #10b981;
+      color: #052e16;
     }
 
-    .upcoming-box {
-      background: #111827;
-      border: 1px solid #1e293b;
-      border-radius: 14px;
-      padding: 14px 16px;
-      display: grid;
-      gap: 10px;
+    .tram-pin {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #10b981;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.35), 0 4px 12px rgba(0, 0, 0, 0.6);
     }
-    .upcoming-title {
-      font-size: 13px;
+
+    .pax-next-bar {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 1000;
+      max-width: 560px;
+      margin: 0 auto;
+      background: rgba(7, 25, 19, 0.94);
+      border: 2px solid #10b981;
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: #ecfdf5;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      display: none;
+    }
+    .pax-next-title {
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: #94a3b8;
+      color: #6ee7b7;
       font-weight: 800;
+      margin-bottom: 6px;
     }
-    .stops-list {
+    .pax-next-list {
       list-style: none;
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 6px;
+      gap: 4px;
+      max-height: 165px;
+      overflow-y: auto;
     }
-    .stop-item {
+    .pax-next-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: #090d14;
-      border: 1px solid #1e293b;
-      font-size: 15px;
+      gap: 10px;
+      font-size: 13px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.05);
     }
-    .stop-item.next-up {
-      border-color: #10b981;
-      background: rgba(16, 185, 129, 0.12);
+    .pax-next-item.is-next {
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(16, 185, 129, 0.6);
       font-weight: 700;
-      color: #ecfdf5;
     }
-    .stop-time {
+    .pax-next-time {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: #6ee7b7;
+      color: #a7f3d0;
       white-space: nowrap;
-    }
-    .empty-msg {
-      color: #94a3b8;
-      font-size: 14px;
-      padding: 6px 2px;
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <section class="board" aria-live="polite">
-      <div class="top-row">
-        <div id="lineDirection" class="line-dir">BRAK KURSU</div>
-        <div id="clock" class="clock">--:--:--</div>
-      </div>
-      <div id="currentStop" class="current-stop">—</div>
-      <div id="statusText" class="status-line">Oczekiwanie na dane z tramwaju…</div>
-    </section>
+  <div id="map"></div>
 
-    <section id="upcomingStopsBox" class="upcoming-box">
-      <div class="upcoming-title">Następne przystanki</div>
-      <ul id="upcomingStopsList" class="stops-list">
-        <li class="empty-msg">Brak aktywnego kursu.</li>
-      </ul>
-    </section>
+  <div class="top-hud">
+    <div class="hud-card">
+      <div>
+        <div id="hudLine" class="hud-line">BRAK KURSU</div>
+        <div id="hudStatus" class="hud-status">Oczekiwanie na sygnał…</div>
+      </div>
+    </div>
+    <button id="followPinBtn" class="hud-btn active" type="button">Śledź pinezkę: ON</button>
   </div>
 
+  <div id="paxNextBar" class="pax-next-bar">
+    <div id="paxNextTitle" class="pax-next-title">Następne przystanki</div>
+    <ul id="paxNextList" class="pax-next-list"></ul>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
@@ -143,20 +177,78 @@
       appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
     };
 
+    const LODZ_SW = [51.65, 19.25];
+    const LODZ_NE = [51.86, 19.68];
+    const LODZ_CENTER = [51.7592, 19.456];
+    const PIN_ZOOM = 16;
     const STOP_STEP_SEC = 30;
     const DWELL_STEP_SEC = 30;
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    const lineDirectionEl = document.getElementById("lineDirection");
-    const clockEl = document.getElementById("clock");
-    const currentStopEl = document.getElementById("currentStop");
-    const statusTextEl = document.getElementById("statusText");
-    const upcomingListEl = document.getElementById("upcomingStopsList");
+    const map = L.map("map", {
+      center: LODZ_CENTER,
+      zoom: 13,
+      minZoom: 11,
+      maxZoom: 19,
+      maxBounds: [LODZ_SW, LODZ_NE],
+      maxBoundsViscosity: 0.9
+    });
 
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    const tramIcon = L.divIcon({
+      className: "",
+      html: '<div class="tram-pin"></div>',
+      iconSize: [24, 24],
+      iconAnchor: [12, 12]
+    });
+
+    let tramMarker = null;
+    let followPin = true;
+    let programMove = false;
     let scheduleVal = null;
     let tramState = {};
+
+    const followPinBtn = document.getElementById("followPinBtn");
+    const hudLineEl = document.getElementById("hudLine");
+    const hudStatusEl = document.getElementById("hudStatus");
+    const paxNextBar = document.getElementById("paxNextBar");
+    const paxNextTitle = document.getElementById("paxNextTitle");
+    const paxNextList = document.getElementById("paxNextList");
+
+    function syncFollowBtn() {
+      followPinBtn.textContent = followPin ? "Śledź pinezkę: ON" : "Śledź pinezkę: OFF";
+      followPinBtn.classList.toggle("active", followPin);
+    }
+
+    followPinBtn.addEventListener("click", () => {
+      followPin = !followPin;
+      syncFollowBtn();
+      if (followPin && tramMarker) {
+        programMove = true;
+        map.setView(tramMarker.getLatLng(), Math.max(map.getZoom(), PIN_ZOOM), { animate: true });
+        setTimeout(() => { programMove = false; }, 350);
+      }
+    });
+
+    map.on("dragstart", () => {
+      if (!programMove && followPin) {
+        followPin = false;
+        syncFollowBtn();
+      }
+    });
+
+    function isInLodz(lat, lng) {
+      return typeof lat === "number" && typeof lng === "number" &&
+        Number.isFinite(lat) && Number.isFinite(lng) &&
+        lat >= LODZ_SW[0] && lat <= LODZ_NE[0] &&
+        lng >= LODZ_SW[1] && lng <= LODZ_NE[1];
+    }
 
     function toSec(hms) {
       const [h = 0, m = 0, s = 0] = String(hms || "0:0:0").split(":").map(Number);
@@ -172,19 +264,10 @@
       ].join(":");
     }
 
-    function resolvePassengerLine(dir) {
-      const explicit = String(dir?.passengerLine || "").trim();
-      if (explicit) return explicit;
-      const code = String(dir?.line || "").trim();
-      return code === "1" ? "0/1" : code;
-    }
-
-    function buildCourses(rawSchedule) {
-      const dirsObj = rawSchedule?.directions && typeof rawSchedule.directions === "object"
-        ? rawSchedule.directions
-        : rawSchedule;
-      const courses = [];
-      Object.entries(dirsObj || {}).forEach(([key, dir]) => {
+    function buildCourses(raw) {
+      const dirs = raw?.directions && typeof raw.directions === "object" ? raw.directions : raw;
+      const list = [];
+      Object.entries(dirs || {}).forEach(([key, dir]) => {
         if (!dir || typeof dir !== "object") return;
         const deps = Array.isArray(dir.departures)
           ? dir.departures.filter(Boolean)
@@ -192,132 +275,133 @@
         const stops = Array.isArray(dir.stops)
           ? dir.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
           : [];
-        const lineCode = String(dir.line || "").trim();
-        const passengerLine = resolvePassengerLine(dir);
-        const label = String(dir.label || key).trim();
         const entries = deps.length ? deps : ["00:00:00"];
-
         entries.forEach((depStr) => {
           const startSec = toSec(depStr);
-          const stopTimes = stops.map((name, idx) => ({
-            name,
-            schedSec: startSec + idx * (STOP_STEP_SEC + DWELL_STEP_SEC) + DWELL_STEP_SEC
-          }));
-          courses.push({
+          list.push({
             directionKey: key,
-            lineCode,
-            passengerLine,
-            label,
-            depStr,
+            lineCode: String(dir.line || "").trim(),
+            passengerLine: String(dir.passengerLine || dir.line || "").trim(),
+            label: String(dir.label || key).trim(),
             startSec,
-            stops: stopTimes
+            stops: stops.map((name, idx) => ({
+              name,
+              schedSec: startSec + idx * (STOP_STEP_SEC + DWELL_STEP_SEC) + DWELL_STEP_SEC
+            }))
           });
         });
       });
-      return courses.sort((a, b) => a.startSec - b.startSec);
+      return list.sort((a, b) => a.startSec - b.startSec);
     }
 
-    function findActiveCourse(courses, tram, nowSec) {
-      if (!courses.length) return null;
-      if (tram.activeDirectionKey) {
-        const byKey = courses.filter((c) => c.directionKey === tram.activeDirectionKey);
-        if (byKey.length) {
-          const nearest = byKey.reduce((best, c) =>
-            Math.abs(c.startSec - nowSec) < Math.abs(best.startSec - nowSec) ? c : best
-          );
-          return nearest;
+    function updatePinAndZoom(d) {
+      const active = d.active === true && isInLodz(d.lat, d.lng);
+      if (!active) {
+        if (tramMarker) {
+          map.removeLayer(tramMarker);
+          tramMarker = null;
         }
-      }
-      const targetLine = String(tram.passengerLine || tram.lineCode || "").trim();
-      if (targetLine) {
-        const byLine = courses.filter(
-          (c) => c.passengerLine === targetLine || c.lineCode === targetLine
-        );
-        if (byLine.length) {
-          return byLine.reduce((best, c) =>
-            Math.abs(c.startSec - nowSec) < Math.abs(best.startSec - nowSec) ? c : best
-          );
-        }
-      }
-      return null;
-    }
-
-    function renderBoard() {
-      const now = new Date();
-      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-      clockEl.textContent = fromSec(nowSec);
-
-      const d = tramState || {};
-      const courseInactive = d.courseLoggedOut === true || d.courseActive === false;
-
-      if (courseInactive) {
-        lineDirectionEl.textContent = "BRAK KURSU";
-        currentStopEl.textContent = "Tramwaj poza kursem";
-        statusTextEl.textContent = "Brak aktywnego rozkładu";
-        upcomingListEl.innerHTML = '<li class="empty-msg">Brak kolejnych przystanków.</li>';
         return;
       }
 
+      const latLng = [d.lat, d.lng];
+      if (!tramMarker) {
+        tramMarker = L.marker(latLng, { icon: tramIcon }).addTo(map);
+      } else {
+        tramMarker.setLatLng(latLng);
+      }
+
+      if (followPin) {
+        programMove = true;
+        const targetZoom = Math.max(map.getZoom(), PIN_ZOOM);
+        map.setView(latLng, targetZoom, { animate: true });
+        setTimeout(() => { programMove = false; }, 350);
+      }
+    }
+
+    function renderAll() {
+      const d = tramState || {};
+      updatePinAndZoom(d);
+
+      const courseInactive = d.courseLoggedOut === true || d.courseActive === false;
+      if (courseInactive) {
+        hudLineEl.textContent = "BRAK KURSU";
+        hudStatusEl.textContent = d.active ? "Pozycja GPS aktywna" : "Tramwaj poza kursem";
+        paxNextBar.style.display = "none";
+        return;
+      }
+
+      const now = new Date();
+      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
       const courses = buildCourses(scheduleVal || {});
-      const course = findActiveCourse(courses, d, nowSec);
+
+      let course = null;
+      if (d.activeDirectionKey) {
+        const byKey = courses.filter((c) => c.directionKey === d.activeDirectionKey);
+        if (byKey.length) {
+          course = byKey.reduce((best, c) =>
+            Math.abs(c.startSec - nowSec) < Math.abs(best.startSec - nowSec) ? c : best
+          );
+        }
+      }
+
       const lineLabel = d.passengerLine || d.lineCode || course?.passengerLine || course?.lineCode || "—";
       const dirLabel = d.directionLabel || course?.label || "—";
-
-      lineDirectionEl.textContent = `Linia ${lineLabel} · ${dirLabel}`;
-      currentStopEl.textContent = d.stopName ? `Przystanek: ${d.stopName}` : "Oczekiwanie na przystanek…";
-      statusTextEl.textContent = d.statusText || "W trasie";
+      hudLineEl.textContent = `Linia ${lineLabel} · ${dirLabel}`;
+      hudStatusEl.textContent = d.stopName
+        ? `${d.stopName}${d.statusText ? ` · ${d.statusText}` : ""}`
+        : (d.statusText || "W trasie");
 
       if (!course || !course.stops.length) {
-        upcomingListEl.innerHTML = '<li class="empty-msg">Brak przystanków w rozkładzie dla tego kursu.</li>';
+        paxNextBar.style.display = "none";
         return;
       }
 
       const delaySec = typeof d.delaySec === "number" ? d.delaySec : 0;
       const targetName = String(d.stopName || "").trim().toLowerCase();
+      let currentIdx = targetName
+        ? course.stops.findIndex((s) => s.name.trim().toLowerCase() === targetName)
+        : -1;
 
-      let currentIdx = -1;
-      if (targetName) {
-        currentIdx = course.stops.findIndex((s) => s.name.trim().toLowerCase() === targetName);
-      }
       if (currentIdx === -1) {
         currentIdx = course.stops.findIndex((s) => nowSec <= s.schedSec + delaySec + 15);
         if (currentIdx === -1) currentIdx = course.stops.length - 1;
       }
 
       const departedNow = d.stopDeparted === true || d.stopPhase === "departed";
-      const startListIdx = departedNow ? currentIdx + 1 : currentIdx;
-      const remaining = course.stops.slice(Math.max(0, startListIdx));
+      const remaining = course.stops.slice(Math.max(0, departedNow ? currentIdx + 1 : currentIdx));
 
       if (!remaining.length) {
-        upcomingListEl.innerHTML = '<li class="empty-msg">Koniec trasy — brak kolejnych przystanków.</li>';
+        paxNextTitle.textContent = `Linia ${lineLabel} · Koniec trasy`;
+        paxNextList.innerHTML = "";
+        paxNextBar.style.display = "block";
         return;
       }
 
-      upcomingListEl.innerHTML = remaining
-        .map((stop, idx) => {
-          const etaSec = stop.schedSec + delaySec;
-          const badge = idx === 0 && departedNow ? "Następny" : idx === 0 ? "Bieżący / najbliższy" : `+${idx}`;
-          return `
-            <li class="stop-item ${idx === 0 ? "next-up" : ""}">
-              <span>${idx + 1}. ${stop.name} <small style="color:#94a3b8;font-weight:400;">(${badge})</small></span>
-              <span class="stop-time">${fromSec(etaSec)}</span>
-            </li>
-          `;
-        })
+      paxNextTitle.textContent = `Linia ${lineLabel} · ${dirLabel} — następne przystanki`;
+      paxNextList.innerHTML = remaining
+        .slice(0, 5)
+        .map((s, idx) => `
+          <li class="pax-next-item ${idx === 0 ? "is-next" : ""}">
+            <span>${s.name}</span>
+            <span class="pax-next-time">${fromSec(s.schedSec + delaySec)}</span>
+          </li>
+        `)
         .join("");
+      paxNextBar.style.display = "block";
     }
 
     onValue(ref(db, "schedule"), (snap) => {
       scheduleVal = snap.val() || {};
-      renderBoard();
+      renderAll();
     });
 
     onValue(ref(db, "tram"), (snap) => {
       tramState = snap.val() || {};
-      renderBoard();
+      renderAll();
     });
 
-    setInterval(renderBoard, 1000);
+    setInterval(renderAll, 1000);
   </script>
 </body>
 </html>
