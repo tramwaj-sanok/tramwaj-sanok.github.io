@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sterownik — motorniczy</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #07090d;
+      color: #f8fafc;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+    .hidden { display: none !important; }
+    .top-bar {
+      padding: 12px 18px;
+      background: #0f141c;
+      border-bottom: 2px solid #1e293b;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .clock {
+      font-variant-numeric: tabular-nums;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #facc15;
+    }
+    .dir-box {
+      padding: 18px 20px;
+      background: #111827;
+      border-bottom: 2px solid #2563eb;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .dir-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #93c5fd;
+      font-weight: 700;
+    }
+    .dir-value {
+      font-size: clamp(24px, 4.2vw, 38px);
+      font-weight: 900;
+      line-height: 1.1;
+    }
+    .course-meta {
+      font-size: 14px;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
+    .screen {
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+      align-content: start;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .stop-card {
+      border-radius: 14px;
+      padding: 18px 20px;
+      border: 2px solid #334155;
+      background: #111622;
+      display: grid;
+      gap: 8px;
+    }
+    .stop-card.current {
+      border-color: #facc15;
+      background: #1c190b;
+    }
+    .stop-card.next {
+      border-color: #38bdf8;
+      background: #0d1b2a;
+    }
+    .slot-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+    .stop-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .stop-name {
+      font-size: clamp(22px, 3.6vw, 34px);
+      font-weight: 800;
+    }
+    .stop-time {
+      font-size: clamp(22px, 3.5vw, 32px);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #fef08a;
+    }
+    .stop-sub {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+    .pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .pill.ontime { background: #14532d; color: #bbf7d0; border: 1px solid #22c55e88; }
+    .pill.delayed { background: #7c2d12; color: #fed7aa; border: 1px solid #fb923c; }
+    .pill.early { background: #1e3a8a; color: #bfdbfe; border: 1px solid #60a5fa; }
+    .bottom-bar {
+      padding: 12px 16px;
+      background: #0f141c;
+      border-top: 1px solid #1e293b;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, select, input {
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    button { cursor: pointer; }
+    button.active { background: #2563eb; border-color: #60a5fa; }
+    .meta { font-size: 12px; color: #94a3b8; }
+
+    /* Ekran logowania */
+    .login-wrap {
+      grid-column: 1 / -1;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: #111622;
+      border: 2px solid #2563eb;
+      border-radius: 14px;
+      padding: 20px;
+      display: grid;
+      gap: 12px;
+    }
+    .login-card h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+    .login-card label {
+      display: grid;
+      gap: 5px;
+      font-size: 12px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .login-card input {
+      background: #090d14;
+      font-weight: 500;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div id="topBar" class="top-bar hidden">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <select id="courseSelect" title="Wybór kursu"></select>
+      <button id="autoBtn" type="button" class="active">AUTO</button>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;">
+      <div id="clockBox" class="clock">--:--:--</div>
+      <button id="logoutBtn" type="button">Wyloguj</button>
+    </div>
+  </div>
+
+  <div id="loginWrap" class="login-wrap">
+    <div class="login-card">
+      <h1>Sterownik — logowanie</h1>
+      <div class="meta">Użyj tych samych danych, co do udostępniania lokalizacji.</div>
+      <label>E-mail
+        <input id="emailInput" type="email" autocomplete="username" placeholder="motorniczy@domena.pl" />
+      </label>
+      <label>Hasło
+        <input id="passwordInput" type="password" autocomplete="current-password" placeholder="••••••••" />
+      </label>
+      <button id="loginBtn" type="button" class="active">Zaloguj się</button>
+      <div id="authMsg" class="meta"></div>
+    </div>
+  </div>
+
+  <div id="driverApp" class="hidden" style="display:grid;grid-template-rows:auto 1fr;">
+    <div class="dir-box">
+      <div>
+        <div class="dir-label">Kierunek</div>
+        <div id="dirValue" class="dir-value">—</div>
+      </div>
+      <div id="courseMeta" class="course-meta">Kurs —</div>
+    </div>
+
+    <main class="screen">
+      <section class="stop-card current">
+        <div class="slot-title">Przystanek</div>
+        <div class="stop-main">
+          <div id="currName" class="stop-name">—</div>
+          <div id="currTime" class="stop-time">--:--:--</div>
+        </div>
+        <div class="stop-sub">
+          <div id="currDelta">—</div>
+          <span id="currPill" class="pill ontime">O czasie</span>
+        </div>
+      </section>
+
+      <section class="stop-card next">
+        <div class="slot-title">Następny przystanek</div>
+        <div class="stop-main">
+          <div id="nextName" class="stop-name">—</div>
+          <div id="nextTime" class="stop-time">--:--:--</div>
+        </div>
+        <div class="stop-sub">
+          <div id="nextDelta">—</div>
+          <span id="nextPill" class="pill ontime">O czasie</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="bottomBar" class="bottom-bar hidden">
+    <div id="telemetryInfo" class="meta">Telemetria: oczekiwanie...</div>
+    <div class="actions">
+      <button id="prevStopBtn" type="button">◀ Poprzedni</button>
+      <button id="nextStopBtn" type="button">Następny ▶</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyByGJsDmrByuym_LF_1kD_O6BdNM1wrs60",
+      authDomain: "lokalizacja-tramwaju-sanok.firebaseapp.com",
+      databaseURL: "https://lokalizacja-tramwaju-sanok-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "lokalizacja-tramwaju-sanok",
+      storageBucket: "lokalizacja-tramwaju-sanok.firebasestorage.app",
+      messagingSenderId: "711623472858",
+      appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    const STOP_STEP_SEC = 30;
+    const DWELL_STEP_SEC = 30;
+    const TOLERANCE_SEC = 30;
+
+    const DIRECTIONS = {
+      to_plac: {
+        label: "Północna → Plac Niepodległości",
+        departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
+        stops: [
+          "Północna",
+          "Franciszkańska / Smugowa",
+          "Wojska Polskiego",
+          "Źródłowa",
+          "Park Staromiejski",
+          "Legionów / Gdańska",
+          "Zielona / Kościuszki",
+          "Mickiewicza / Kościuszki",
+          "Ratuszowa / Piotrkowska",
+          "Plac Niepodległości"
+        ]
+      },
+      to_polnocna: {
+        label: "Plac Niepodległości → Północna",
+        departures: ["12:30:00", "13:30:00", "14:30:00", "15:30:00", "16:30:00"],
+        stops: [
+          "Plac Niepodległości",
+          "Ratuszowa / Piotrkowska",
+          "Mickiewicza / Kościuszki",
+          "Zielona / Kościuszki",
+          "Legionów / Gdańska",
+          "Park Staromiejski",
+          "Źródłowa",
+          "Wojska Polskiego",
+          "Franciszkańska / Smugowa",
+          "Północna"
+        ]
+      }
+    };
+
+    function toSec(hms) {
+      const [h = 0, m = 0, s = 0] = hms.split(":").map(Number);
+      return h * 3600 + m * 60 + s;
+    }
+
+    function fromSec(sec) {
+      const n = ((sec % 86400) + 86400) % 86400;
+      return [
+        String(Math.floor(n / 3600)).padStart(2, "0"),
+        String(Math.floor((n % 3600) / 60)).padStart(2, "0"),
+        String(n % 60).padStart(2, "0")
+      ].join(":");
+    }
+
+    function fmtDuration(sec) {
+      const abs = Math.abs(Math.round(sec));
+      const m = Math.floor(abs / 60);
+      const s = abs % 60;
+      return m ? `${m} min ${s} s` : `${s} s`;
+    }
+
+    function buildCourses() {
+      const all = [];
+      Object.values(DIRECTIONS).forEach((dir) => {
+        dir.departures.forEach((start) => {
+          let cursor = toSec(start);
+          const stops = dir.stops.map((name, idx) => {
+            const arr = cursor + (idx === 0 ? 0 : STOP_STEP_SEC);
+            const dep = arr + DWELL_STEP_SEC;
+            cursor = dep;
+            return { name, arr, dep };
+          });
+          all.push({
+            direction: dir.label,
+            startSec: toSec(start),
+            endSec: stops[stops.length - 1].dep,
+            stops
+          });
+        });
+      });
+      return all.sort((a, b) => a.startSec - b.startSec);
+    }
+
+    const COURSES = buildCourses();
+    const courseSelect = document.getElementById("courseSelect");
+    COURSES.forEach((c, i) => {
+      const opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = `${fromSec(c.startSec)} · ${c.direction}`;
+      courseSelect.appendChild(opt);
+    });
+
+    const loginWrap = document.getElementById("loginWrap");
+    const topBar = document.getElementById("topBar");
+    const driverApp = document.getElementById("driverApp");
+    const bottomBar = document.getElementById("bottomBar");
+    const authMsg = document.getElementById("authMsg");
+
+    let autoMode = true;
+    let manualCourseIdx = 0;
+    let manualStopOffset = 0;
+    let delaySec = 0;
+    let telemetryActive = false;
+    let unsubscribeTram = null;
+    let clockTimer = null;
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      authMsg.textContent = "Logowanie...";
+      try {
+        await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("emailInput").value.trim(),
+          document.getElementById("passwordInput").value
+        );
+        authMsg.textContent = "";
+      } catch (err) {
+        authMsg.textContent = "Błąd logowania: " + err.message;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+    });
+
+    const autoBtn = document.getElementById("autoBtn");
+    autoBtn.addEventListener("click", () => {
+      autoMode = true;
+      manualStopOffset = 0;
+      autoBtn.classList.add("active");
+      render();
+    });
+
+    courseSelect.addEventListener("change", () => {
+      autoMode = false;
+      manualCourseIdx = Number(courseSelect.value);
+      manualStopOffset = 0;
+      autoBtn.classList.remove("active");
+      render();
+    });
+
+    document.getElementById("prevStopBtn").addEventListener("click", () => {
+      autoMode = false;
+      manualStopOffset -= 1;
+      autoBtn.classList.remove("active");
+      render();
+    });
+
+    document.getElementById("nextStopBtn").addEventListener("click", () => {
+      autoMode = false;
+      manualStopOffset += 1;
+      autoBtn.classList.remove("active");
+      render();
+    });
+
+    function classifyTiming(diffSec) {
+      if (diffSec > TOLERANCE_SEC) {
+        return { cls: "delayed", label: `Po czasie (+${fmtDuration(diffSec)})` };
+      }
+      if (diffSec < -TOLERANCE_SEC) {
+        return { cls: "early", label: `Przed czasem (-${fmtDuration(diffSec)})` };
+      }
+      return { cls: "ontime", label: "O czasie" };
+    }
+
+    function pickCourseIdx(nowSec) {
+      const liveIdx = COURSES.findIndex((c) => nowSec >= c.startSec && nowSec <= c.endSec);
+      if (liveIdx !== -1) return liveIdx;
+      const nextIdx = COURSES.findIndex((c) => nowSec < c.startSec);
+      return nextIdx !== -1 ? nextIdx : COURSES.length - 1;
+    }
+
+    function renderSlot(prefix, stop, nowSec) {
+      const nameEl = document.getElementById(`${prefix}Name`);
+      const timeEl = document.getElementById(`${prefix}Time`);
+      const deltaEl = document.getElementById(`${prefix}Delta`);
+      const pillEl = document.getElementById(`${prefix}Pill`);
+
+      if (!stop) {
+        nameEl.textContent = "Koniec trasy";
+        timeEl.textContent = "—";
+        deltaEl.textContent = "";
+        pillEl.className = "pill ontime";
+        pillEl.textContent = "O czasie";
+        return;
+      }
+
+      const schedDep = stop.dep;
+      const liveDep = schedDep + delaySec;
+      const diffFromPlan = liveDep - schedDep;
+      const untilSchedDep = schedDep - nowSec;
+
+      nameEl.textContent = stop.name;
+      timeEl.textContent = `odj. ${fromSec(schedDep)}`;
+
+      if (untilSchedDep >= 0) {
+        deltaEl.textContent = `Do planowego odjazdu: ${fmtDuration(untilSchedDep)} (szac. ${fromSec(liveDep)})`;
+      } else {
+        deltaEl.textContent = `Po planowym odjeździe: ${fmtDuration(untilSchedDep)}`;
+      }
+
+      const status = classifyTiming(diffFromPlan);
+      pillEl.className = `pill ${status.cls}`;
+      pillEl.textContent = status.label;
+    }
+
+    function render() {
+      const now = new Date();
+      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      document.getElementById("clockBox").textContent = fromSec(nowSec);
+
+      const courseIdx = autoMode ? pickCourseIdx(nowSec) : manualCourseIdx;
+      const course = COURSES[courseIdx] || COURSES[0];
+      courseSelect.value = String(courseIdx);
+
+      document.getElementById("dirValue").textContent = course.direction;
+      document.getElementById("courseMeta").textContent =
+        `Kurs ${fromSec(course.startSec)} – ${fromSec(course.endSec)}`;
+
+      let stopIdx = course.stops.findIndex((s) => nowSec <= s.dep + delaySec);
+      if (stopIdx === -1) stopIdx = course.stops.length - 1;
+      if (!autoMode) {
+        stopIdx = Math.max(0, Math.min(course.stops.length - 1, stopIdx + manualStopOffset));
+      }
+
+      renderSlot("curr", course.stops[stopIdx], nowSec);
+      renderSlot("next", course.stops[stopIdx + 1] || null, nowSec);
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      const logged = Boolean(user);
+      loginWrap.classList.toggle("hidden", logged);
+      topBar.classList.toggle("hidden", !logged);
+      driverApp.classList.toggle("hidden", !logged);
+      bottomBar.classList.toggle("hidden", !logged);
+
+      if (unsubscribeTram) {
+        unsubscribeTram();
+        unsubscribeTram = null;
+      }
+      if (clockTimer) {
+        clearInterval(clockTimer);
+        clockTimer = null;
+      }
+
+      if (!logged) return;
+
+      unsubscribeTram = onValue(ref(db, "tram"), (snap) => {
+        const d = snap.val() || {};
+        telemetryActive = Boolean(d.active);
+        delaySec = typeof d.delaySec === "number" ? d.delaySec : 0;
+        document.getElementById("telemetryInfo").textContent =
+          `Telemetria: ${telemetryActive ? "LIVE" : "OFF"} · korekta: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
+        render();
+      });
+
+      render();
+      clockTimer = setInterval(render, 1000);
+    });
+  </script>
+</body>
+</html>
