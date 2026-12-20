@@ -80,20 +80,26 @@
     </div>
 
     <div class="card">
-      <h2>Rozkład jazdy wagonu ()</h2>
+      <h2>Rozkład jazdy — weekendy</h2>
+      <div class="meta" style="margin: 0 0 10px;">Sobota i niedziela (do uzupełnienia dokładnych przystanków)</div>
       <table>
         <thead>
-          <tr><th>12:00</th><th>Północna/Park Staromiejski /Plac Niepodległości</th><th>Uwagi</th></tr>
+          <tr>
+            <th>Godzina</th>
+            <th>Przystanek / Relacja</th>
+            <th>Dni / Uwagi</th>
+          </tr>
         </thead>
         <tbody>
-          <tr><td>12:00</td><td>Przystanek początkowy</td><td>Kurs weekendowy</td></tr>
-          <tr><td>13:00</td><td>Przystanek końcowy</td><td>Powrót</td></tr>
-          <tr><td>14:00</td><td>Przystanek początkowy</td><td>Kurs weekendowy</td></tr>
+          <tr><td>11:00</td><td>Przystanek początkowy → Pętla</td><td>Sobota, niedziela</td></tr>
+          <tr><td>12:00</td><td>Pętla → Przystanek początkowy</td><td>Powrót</td></tr>
+          <tr><td>13:30</td><td>Przystanek początkowy → Pętla</td><td>Sobota, niedziela</td></tr>
+          <tr><td>14:30</td><td>Pętla → Przystanek początkowy</td><td>Powrót</td></tr>
+          <tr><td>16:00</td><td>Przystanek początkowy → Pętla</td><td>Ostatni kurs</td></tr>
         </tbody>
       </table>
       <div class="meta">Strona nie zbiera danych pasażerów, nie używa cookies śledzących ani analityki.</div>
     </div>
-  </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module">
