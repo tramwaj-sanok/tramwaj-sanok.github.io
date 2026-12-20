@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Edytor trasy i rozkładu — Tramwaj Łódź</title>
+  <title>Rozkłady — Tramwaj Łódź</title>
   <style>
     :root {
       --bg: #090d14;
@@ -111,8 +111,8 @@
 <body>
   <section id="authView">
     <form id="loginForm" class="login-card" novalidate>
-      <h1>Edytor rozkładu — logowanie</h1>
-      <div class="muted">Zmiany zapisują się od razu do Firebase (<code>schedule</code>).</div>
+      <h1>Rozkłady — logowanie</h1>
+      <div class="muted">Zapisane trasy trafiają automatycznie do sterownika i pasażera.</div>
       <label class="field">E-mail <input id="emailInput" type="email" autocomplete="username" required /></label>
       <label class="field">Hasło <input id="passwordInput" type="password" autocomplete="current-password" required /></label>
       <button id="loginBtn" class="primary" type="submit">Zaloguj</button>
@@ -123,7 +123,7 @@
   <main id="editorView">
     <header>
       <div>
-        <h1>Trasy i rozkład jazdy</h1>
+        <h1>Rozkłady — trasy i godziny</h1>
         <div id="sessionInfo" class="muted">Niepołączono</div>
       </div>
       <div class="nav-links">
@@ -189,18 +189,18 @@
         <div id="depsChips" class="chips"></div>
 
         <label class="checkbox-row">
-          <input id="syncStopsCheck" type="checkbox" />
-          <span>Upewnij się, że w <code>stops</code> istnieją puste wpisy dla nowych nazw (bez nadpisywania współrzędnych)</span>
+          <input id="syncStopsCheck" type="checkbox" checked />
+          <span>Dopisz nowe przystanki do <code>stops</code> (bez nadpisywania istniejących współrzędnych)</span>
         </label>
 
         <div class="row">
-          <button id="saveRouteBtn" class="ok" type="button">Zapisz trasę do Firebase</button>
+          <button id="saveRouteBtn" class="ok" type="button">Zapisz i wyślij do sterownika</button>
           <button id="deleteRouteBtn" class="danger" type="button">Usuń trasę</button>
           <span id="saveStatus" class="muted"></span>
         </div>
 
         <label class="field">
-          Podgląd JSON (<code>schedule.directions</code>)
+          Podgląd JSON (<code>schedule/directions</code>)
           <textarea id="jsonPreview" readonly></textarea>
         </label>
       </section>
@@ -210,7 +210,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, set, remove, get, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, set, update, remove, get, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyByGJsDmrByuym_LF_1kD_O6BdNM1wrs60",
@@ -254,6 +254,13 @@
       return cleanCode === "1" ? "0/1" : cleanCode;
     }
 
+    function resolvePassengerLineDraft(src) {
+      const explicit = String(src?.passengerLine || "").trim();
+      if (explicit) return explicit;
+      const code = String(src?.line || "").trim();
+      return code === "1" ? "0/1" : code;
+    }
+
     function normalizeTime(val) {
       const clean = String(val || "").trim();
       if (!clean) return "";
@@ -292,13 +299,6 @@
       renderRoutesList();
       renderDraftLists();
       updateJsonPreview();
-    }
-
-    function resolvePassengerLineDraft(src) {
-      const explicit = String(src?.passengerLine || "").trim();
-      if (explicit) return explicit;
-      const code = String(src?.line || "").trim();
-      return code === "1" ? "0/1" : code;
     }
 
     function renderRoutesList() {
@@ -435,13 +435,19 @@
         passengerLine,
         label,
         stops: [...draft.stops],
-        departures: [...draft.departures]
+        departures: [...draft.departures],
+        updatedAt: Date.now()
       };
 
       await set(ref(db, `schedule/directions/${key}`), payload);
       if (activeKey && activeKey !== key && directions[activeKey]) {
         await remove(ref(db, `schedule/directions/${activeKey}`));
       }
+
+      await update(ref(db, "scheduleMeta"), {
+        lastDirectionKey: key,
+        updatedAt: Date.now()
+      });
 
       if (document.getElementById("syncStopsCheck").checked) {
         const snap = await get(ref(db, "stops"));
@@ -458,12 +464,13 @@
       }
 
       activeKey = key;
-      saveStatus.innerHTML = `<span class="ok-txt">Zapisano trasę (${key}) — mapa pasażera: ${passengerLine}.</span>`;
+      saveStatus.innerHTML = `<span class="ok-txt">Wysłano do sterownika (${key} · mapa: ${passengerLine}).</span>`;
     });
 
     document.getElementById("deleteRouteBtn").addEventListener("click", async () => {
       if (!activeKey || !directions[activeKey]) return;
       await remove(ref(db, `schedule/directions/${activeKey}`));
+      await update(ref(db, "scheduleMeta"), { updatedAt: Date.now() });
       activeKey = "";
       saveStatus.innerHTML = '<span class="ok-txt">Usunięto trasę.</span>';
     });
