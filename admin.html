@@ -43,125 +43,51 @@
     .err { color: #fca5a5; }
     .ok-txt { color: #86efac; }
 
-    /* Logowanie */
-    #authScreen {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 18px;
-    }
+    #authScreen { min-height: 100vh; display: grid; place-items: center; padding: 18px; }
     .auth-card {
-      width: 100%;
-      max-width: 420px;
-      background: var(--panel);
-      border: 1px solid var(--border-2);
-      border-radius: 14px;
-      padding: 22px;
-      display: grid;
-      gap: 12px;
+      width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--border-2);
+      border-radius: 14px; padding: 22px; display: grid; gap: 12px;
     }
     .auth-card h1 { margin: 0; font-size: 20px; }
 
-    /* Panel główny */
-    #adminScreen {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 14px;
-      display: none;
-      gap: 14px;
-    }
+    #adminScreen { max-width: 1180px; margin: 0 auto; padding: 14px; display: none; gap: 14px; }
 
     header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 14px 16px;
-      border-radius: 14px;
-      background: var(--panel);
-      border: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border);
     }
     header h1 { margin: 0; font-size: 20px; font-weight: 800; }
 
-    .tiles {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
-    }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
     .tile {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      justify-content: center;
-      gap: 4px;
-      min-height: 92px;
-      padding: 14px 16px;
-      border-radius: 14px;
-      border: 1px solid var(--border-2);
-      background: var(--panel);
-      color: var(--text);
-      text-decoration: none;
-      cursor: pointer;
+      display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+      gap: 4px; min-height: 92px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border-2);
+      background: var(--panel); color: var(--text); text-decoration: none; cursor: pointer;
     }
     .tile strong { font-size: 16px; font-weight: 800; }
-    .tile.share-on {
-      border-color: var(--ok-2);
-      background: #0d2818;
-    }
-    .tile.share-off {
-      border-color: #f59e0b;
-      background: #241907;
-    }
+    .tile.share-on { border-color: var(--ok-2); background: #0d2818; }
+    .tile.share-off { border-color: #f59e0b; background: #241907; }
 
     .tile-logout {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      justify-content: center;
-      gap: 4px;
-      min-height: 92px;
-      padding: 14px 16px;
-      border-radius: 14px;
-      border: 2px solid var(--danger-bd);
-      background: var(--danger-bg);
-      color: var(--danger-tx);
-      cursor: pointer;
-      text-align: left;
+      display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+      gap: 4px; min-height: 92px; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--danger-bd);
+      background: var(--danger-bg); color: var(--danger-tx); cursor: pointer; text-align: left;
     }
     .tile-logout:hover { border-color: #ef4444; background: #3b1018; }
 
     .course-banner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 14px 16px;
-      border-radius: 14px;
-      background: #0c1b2e;
-      border: 1px solid #0e7490;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 14px 16px; border-radius: 14px; background: #0c1b2e; border: 1px solid #0e7490;
     }
     .course-banner .label { font-size: 12px; color: #7dd3fc; text-transform: uppercase; letter-spacing: 0.05em; }
     .course-banner .main { font-size: 18px; font-weight: 800; color: #f8fafc; }
     .course-banner .sub { font-size: 13px; color: #cbd5e1; }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 14px;
-    }
-    @media (max-width: 920px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
+    .grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+    @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
 
     .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      display: grid;
-      gap: 10px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: grid; gap: 10px;
     }
     .card h2 { margin: 0; font-size: 16px; }
 
@@ -170,87 +96,41 @@
     .field-grow { flex: 1 1 140px; }
 
     input, textarea {
-      width: 100%;
-      padding: 9px 11px;
-      border-radius: 9px;
-      border: 1px solid var(--border-2);
-      background: var(--panel-2);
-      color: var(--text);
-      font-size: 14px;
-      font-family: inherit;
+      width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border-2);
+      background: var(--panel-2); color: var(--text); font-size: 14px; font-family: inherit;
     }
-    textarea { min-height: 150px; resize: vertical; }
+    textarea { min-height: 160px; resize: vertical; }
 
     button {
-      padding: 10px 13px;
-      border-radius: 10px;
-      border: 1px solid var(--border-2);
-      background: #1e293b;
-      color: var(--text);
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
+      padding: 10px 13px; border-radius: 10px; border: 1px solid var(--border-2);
+      background: #1e293b; color: var(--text); font-weight: 700; font-size: 13px; cursor: pointer;
     }
     button:disabled { opacity: 0.6; cursor: wait; }
     button.primary { background: var(--accent); border-color: var(--accent-2); }
     button.ok { background: var(--ok); border-color: var(--ok-2); }
     button.warn { background: var(--warn); border-color: var(--warn-2); }
 
-    #adminMap {
-      width: 100%;
-      height: 410px;
-      border-radius: 12px;
-      border: 1px solid var(--border-2);
-      background: var(--panel-2);
-    }
-
-    #miniLocationMap {
-      width: 100%;
-      height: 185px;
-      border-radius: 12px;
-      border: 1px solid var(--border-2);
-      background: var(--panel-2);
-    }
-
-    .stops-list {
-      display: grid;
-      gap: 6px;
-      max-height: 270px;
-      overflow: auto;
-    }
+    #adminMap { width: 100%; height: 410px; border-radius: 12px; border: 1px solid var(--border-2); background: var(--panel-2); }
+    #miniLocationMap { width: 100%; height: 185px; border-radius: 12px; border: 1px solid var(--border-2); background: var(--panel-2); }
+    .stops-list { display: grid; gap: 6px; max-height: 270px; overflow: auto; }
     .stop-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 10px;
-      border-radius: 9px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      font-size: 13px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--border); font-size: 13px;
     }
   </style>
 </head>
 <body>
-  <!-- Ekran logowania -->
   <section id="authScreen">
     <form id="authForm" class="auth-card" novalidate>
       <h1>Panel admina — logowanie</h1>
       <div class="muted">Te same dane co do sterownika SRG-6000P i nadawania GPS.</div>
-      <label class="field">
-        E-mail
-        <input id="authEmail" type="email" autocomplete="username" required placeholder="admin@domena.pl" />
-      </label>
-      <label class="field">
-        Hasło
-        <input id="authPassword" type="password" autocomplete="current-password" required placeholder="••••••••" />
-      </label>
+      <label class="field">E-mail <input id="authEmail" type="email" autocomplete="username" required /></label>
+      <label class="field">Hasło <input id="authPassword" type="password" autocomplete="current-password" required /></label>
       <button id="authSubmit" class="primary" type="submit">Zaloguj się</button>
       <div id="authError" class="muted err" role="alert"></div>
     </form>
   </section>
 
-  <!-- Panel administratora -->
   <main id="adminScreen">
     <header>
       <div>
@@ -265,22 +145,22 @@
         <strong>Udostępnij lokalizację</strong>
         <span id="shareStatusSub" class="muted">Włącz nadawanie GPS do Firebase</span>
       </button>
-
       <button id="stopLocationTile" class="tile" type="button">
         <strong>Wyłącz lokalizację</strong>
         <span id="stopStatusSub" class="muted">Zatrzymaj GPS i ukryj pinezkę</span>
       </button>
-
+      <a class="tile" href="./rozklad.html">
+        <strong>Edytor rozkładu</strong>
+        <span class="muted">Dodaj trasy, przystanki i godziny</span>
+      </a>
       <a class="tile" href="./index.html" target="_blank" rel="noopener">
         <strong>Widok pasażera</strong>
         <span class="muted">Otwórz index.html</span>
       </a>
-
       <a class="tile" href="./driver.html" target="_blank" rel="noopener">
         <strong>Sterownik SRG-6000P</strong>
         <span class="muted">Otwórz driver.html</span>
       </a>
-
       <button id="logoutBtn" class="tile-logout" type="button" hidden>
         <strong style="font-size:16px;">Wyloguj</strong>
         <span id="logoutEmail" class="muted" style="color:#fca5a5;">Zakończ sesję</span>
@@ -312,24 +192,12 @@
         <div id="miniMapInfo" class="muted mono">Oczekiwanie na lokalizację...</div>
 
         <h2 style="margin-top:4px;">Pinezka przystanku</h2>
-        <label class="field">
-          Nazwa przystanku
-          <input id="stopName" type="text" placeholder="np. Piotrkowska Centrum" />
-        </label>
+        <label class="field">Nazwa przystanku <input id="stopName" type="text" placeholder="np. Piotrkowska Centrum" /></label>
         <div class="row">
-          <label class="field field-grow">
-            Szerokość (lat)
-            <input id="stopLat" type="number" step="0.000001" placeholder="51.759200" />
-          </label>
-          <label class="field field-grow">
-            Długość (lng)
-            <input id="stopLng" type="number" step="0.000001" placeholder="19.456000" />
-          </label>
+          <label class="field field-grow">Szerokość (lat) <input id="stopLat" type="number" step="0.000001" placeholder="51.759200" /></label>
+          <label class="field field-grow">Długość (lng) <input id="stopLng" type="number" step="0.000001" placeholder="19.456000" /></label>
         </div>
-        <label class="field">
-          Tolerancja (sekundy)
-          <input id="stopTol" type="number" min="0" max="600" value="30" />
-        </label>
+        <label class="field">Tolerancja (sekundy) <input id="stopTol" type="number" min="0" max="600" value="30" /></label>
         <div class="row">
           <button id="saveStopBtn" class="ok" type="button">Zapisz pinezkę</button>
           <button id="clearStopBtn" type="button">Wyczyść</button>
@@ -353,9 +221,10 @@
 
       <div class="card">
         <h2>Rozkład w Firebase (JSON → <code>schedule</code>)</h2>
-        <textarea id="scheduleArea" spellcheck="false"></textarea>
+        <textarea id="scheduleArea" spellcheck="false" placeholder='{"directions":{}}'></textarea>
         <div class="row">
-          <button id="saveScheduleBtn" class="primary" type="button">Zapisz rozkład</button>
+          <button id="saveScheduleBtn" class="primary" type="button">Zapisz rozkład JSON</button>
+          <button id="clearScheduleBtn" type="button">Wyczyść rozkład</button>
           <span id="scheduleStatus" class="muted"></span>
         </div>
       </div>
@@ -365,20 +234,8 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import {
-      getAuth,
-      signInWithEmailAndPassword,
-      signOut,
-      onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import {
-      getDatabase,
-      ref,
-      set,
-      update,
-      remove,
-      onValue
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getDatabase, ref, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyByGJsDmrByuym_LF_1kD_O6BdNM1wrs60",
@@ -393,17 +250,7 @@
     const LODZ_CENTER = [51.7592, 19.456];
     const STOP_STEP_SEC = 30;
     const DWELL_STEP_SEC = 30;
-
-    const DEFAULT_SCHEDULE = {
-      directions: {
-        to_center: {
-          label: "Łódź Fabryczna",
-          line: "T01/",
-          departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
-          stops: ["Pl. Wolności", "Piotrkowska Centrum", "Łódź Fabryczna"]
-        }
-      }
-    };
+    const EMPTY_SCHEDULE = { directions: {} };
 
     const authScreen = document.getElementById("authScreen");
     const adminScreen = document.getElementById("adminScreen");
@@ -429,11 +276,10 @@
     let tramCoords = null;
     let pickCoordsEnabled = true;
     let stopsData = {};
-    let scheduleData = DEFAULT_SCHEDULE;
+    let scheduleData = EMPTY_SCHEDULE;
     let unsubs = [];
     let courseTimer = null;
 
-    // Mapy Łodzi
     let map = null;
     let miniMap = null;
     let lodzBounds = null;
@@ -445,17 +291,10 @@
       lodzBounds = L.latLngBounds([51.65, 19.25], [51.86, 19.68]);
 
       map = L.map("adminMap", {
-        center: LODZ_CENTER,
-        zoom: 13,
-        minZoom: 11,
-        maxZoom: 19,
-        maxBounds: lodzBounds,
-        maxBoundsViscosity: 1.0
+        center: LODZ_CENTER, zoom: 13, minZoom: 11, maxZoom: 19,
+        maxBounds: lodzBounds, maxBoundsViscosity: 1.0
       });
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap"
-      }).addTo(map);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map);
       stopMarkers = L.layerGroup().addTo(map);
 
       map.on("click", (e) => {
@@ -465,9 +304,7 @@
         document.getElementById("stopLat").value = lat;
         document.getElementById("stopLng").value = lng;
         if (!draftMarker) {
-          draftMarker = L.circleMarker([lat, lng], {
-            radius: 9, color: "#fff", weight: 2, fillColor: "#facc15", fillOpacity: 1
-          }).addTo(map);
+          draftMarker = L.circleMarker([lat, lng], { radius: 9, color: "#fff", weight: 2, fillColor: "#facc15", fillOpacity: 1 }).addTo(map);
         } else {
           draftMarker.setLatLng([lat, lng]);
         }
@@ -475,41 +312,24 @@
       });
 
       miniMap = L.map("miniLocationMap", {
-        center: LODZ_CENTER,
-        zoom: 13,
-        minZoom: 11,
-        maxZoom: 19,
-        maxBounds: lodzBounds,
-        maxBoundsViscosity: 1.0,
-        zoomControl: false,
-        attributionControl: false
+        center: LODZ_CENTER, zoom: 13, minZoom: 11, maxZoom: 19,
+        maxBounds: lodzBounds, maxBoundsViscosity: 1.0, zoomControl: false, attributionControl: false
       });
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19
-      }).addTo(miniMap);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(miniMap);
     }
 
     function isInLodz(lat, lng) {
-      return (
-        typeof lat === "number" &&
-        typeof lng === "number" &&
-        Number.isFinite(lat) &&
-        Number.isFinite(lng) &&
-        lat >= 51.65 && lat <= 51.86 &&
-        lng >= 19.25 && lng <= 19.68
-      );
+      return typeof lat === "number" && typeof lng === "number" &&
+        Number.isFinite(lat) && Number.isFinite(lng) &&
+        lat >= 51.65 && lat <= 51.86 && lng >= 19.25 && lng <= 19.68;
     }
 
     function updateShareTilesUI() {
       const isSharing = watchId !== null || tramActive;
       shareLocationTile.classList.toggle("share-on", isSharing);
       stopLocationTile.classList.toggle("share-off", !isSharing);
-      shareStatusSub.textContent = isSharing
-        ? "Nadawanie GPS aktywne"
-        : "Włącz nadawanie GPS do Firebase";
-      stopStatusSub.textContent = isSharing
-        ? "Kliknij, aby wyłączyć GPS"
-        : "Lokalizacja wyłączona";
+      shareStatusSub.textContent = isSharing ? "Nadawanie GPS aktywne" : "Włącz nadawanie GPS do Firebase";
+      stopStatusSub.textContent = isSharing ? "Kliknij, aby wyłączyć GPS" : "Lokalizacja wyłączona";
     }
 
     function updateMiniMap() {
@@ -520,9 +340,7 @@
       if (tramActive && tramCoords && isInLodz(tramCoords.lat, tramCoords.lng)) {
         const ll = [tramCoords.lat, tramCoords.lng];
         if (!miniTramMarker) {
-          miniTramMarker = L.circleMarker(ll, {
-            radius: 8, color: "#0f172a", weight: 2, fillColor: "#facc15", fillOpacity: 1
-          }).addTo(miniMap);
+          miniTramMarker = L.circleMarker(ll, { radius: 8, color: "#0f172a", weight: 2, fillColor: "#facc15", fillOpacity: 1 }).addTo(miniMap);
         } else {
           miniTramMarker.setLatLng(ll);
         }
@@ -531,10 +349,7 @@
         info.textContent = `LIVE · ${txt}`;
         coordsEl.textContent = `Pozycja: ${txt}`;
       } else {
-        if (miniTramMarker) {
-          miniMap.removeLayer(miniTramMarker);
-          miniTramMarker = null;
-        }
+        if (miniTramMarker) { miniMap.removeLayer(miniTramMarker); miniTramMarker = null; }
         miniMap.fitBounds(lodzBounds, { padding: [8, 8], animate: false });
         info.textContent = "Brak aktywnej lokalizacji (Łódź)";
         coordsEl.textContent = "Pozycja: brak aktywnego GPS";
@@ -561,43 +376,27 @@
       const nowStr = fromSec(nowSec);
 
       const src = scheduleData?.directions && typeof scheduleData.directions === "object"
-        ? scheduleData.directions
-        : scheduleData;
+        ? scheduleData.directions : scheduleData;
       const dirs = Object.values(src || {}).filter((d) => d && typeof d === "object");
 
       const courses = [];
       dirs.forEach((d) => {
-        const deps = Array.isArray(d.departures)
-          ? d.departures
-          : d.departures ? Object.values(d.departures) : [];
+        const deps = Array.isArray(d.departures) ? d.departures.filter(Boolean)
+          : d.departures ? Object.values(d.departures).filter(Boolean) : [];
         const stops = Array.isArray(d.stops)
-          ? d.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
-          : ["Pl. Wolności", "Piotrkowska Centrum", "Łódź Fabryczna"];
-
+          ? d.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean) : [];
         deps.forEach((start) => {
           const startSec = toSec(start);
-          const stopTimes = stops.map((name, idx) => {
-            const dep = startSec + idx * (STOP_STEP_SEC + DWELL_STEP_SEC) + DWELL_STEP_SEC;
-            return { name, dep };
-          });
+          const stopTimes = stops.map((name, idx) => ({
+            name, dep: startSec + idx * (STOP_STEP_SEC + DWELL_STEP_SEC) + DWELL_STEP_SEC
+          }));
           const endSec = stopTimes.length ? stopTimes[stopTimes.length - 1].dep : startSec + 60;
-          courses.push({
-            line: d.line || "T01/",
-            label: d.label || "Łódź",
-            startSec,
-            endSec,
-            stops: stopTimes
-          });
+          courses.push({ line: d.line || "", label: d.label || "", startSec, endSec, stops: stopTimes });
         });
       });
-
       courses.sort((a, b) => a.startSec - b.startSec);
 
-      const course =
-        courses.find((c) => nowSec >= c.startSec && nowSec <= c.endSec) ||
-        courses.find((c) => nowSec < c.startSec) ||
-        courses[courses.length - 1];
-
+      const course = courses.find((c) => nowSec >= c.startSec && nowSec <= c.endSec) || courses.find((c) => nowSec < c.startSec) || null;
       const mainEl = document.getElementById("currentCourseMain");
       const subEl = document.getElementById("currentCourseSub");
 
@@ -607,13 +406,11 @@
         return;
       }
 
-      const stop =
-        course.stops.find((s) => nowSec <= s.dep + delaySec) ||
-        course.stops[course.stops.length - 1];
-
-      mainEl.textContent = `${course.line} ${course.label} (${nowStr})`;
-      subEl.textContent =
-        `Kurs ${fromSec(course.startSec)}–${fromSec(course.endSec)} · Przystanek: ${stop?.name || "—"} (odj. ${fromSec((stop?.dep || course.startSec) + delaySec)})`;
+      const stop = course.stops.find((s) => nowSec <= s.dep + delaySec) || course.stops[course.stops.length - 1];
+      mainEl.textContent = `${[course.line, course.label].filter(Boolean).join(" ") || "Kurs"} (${nowStr})`;
+      subEl.textContent = stop
+        ? `Kurs ${fromSec(course.startSec)}–${fromSec(course.endSec)} · Przystanek: ${stop.name} (odj. ${fromSec(stop.dep + delaySec)})`
+        : `Kurs ${fromSec(course.startSec)}–${fromSec(course.endSec)}`;
     }
 
     function setScreen(loggedIn) {
@@ -623,19 +420,12 @@
     }
 
     function clearListeners() {
-      unsubs.forEach((fn) => {
-        try { fn(); } catch (_) {}
-      });
+      unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
       unsubs = [];
     }
 
-    function toStopKey(name) {
-      return name
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_|_$/g, "") || "stop";
+    function toKey(name) {
+      return name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "item";
     }
 
     function fillStopForm(stop) {
@@ -649,78 +439,47 @@
       const list = document.getElementById("stopsList");
       list.innerHTML = "";
       if (stopMarkers) stopMarkers.clearLayers();
-
       const entries = Object.entries(stopsData || {});
       if (!entries.length) {
         list.innerHTML = '<div class="muted">Brak zapisanych przystanków.</div>';
         return;
       }
-
       entries.forEach(([key, stop]) => {
         if (!stop || typeof stop.lat !== "number" || typeof stop.lng !== "number") return;
-
         if (map && stopMarkers) {
-          const marker = L.circleMarker([stop.lat, stop.lng], {
-            radius: 7, color: "#0f172a", weight: 2, fillColor: "#38bdf8", fillOpacity: 0.95
-          }).addTo(stopMarkers);
+          const marker = L.circleMarker([stop.lat, stop.lng], { radius: 7, color: "#0f172a", weight: 2, fillColor: "#38bdf8", fillOpacity: 0.95 }).addTo(stopMarkers);
           marker.bindTooltip(`${stop.name} (±${stop.toleranceSec ?? 30}s)`);
           marker.on("click", () => fillStopForm(stop));
         }
-
         const row = document.createElement("div");
         row.className = "stop-row";
         row.innerHTML = `
-          <div>
-            <strong>${stop.name}</strong>
-            <div class="muted">${stop.lat}, ${stop.lng} · tol. ±${stop.toleranceSec ?? 30} s</div>
-          </div>
+          <div><strong>${stop.name}</strong><div class="muted">${stop.lat}, ${stop.lng} · tol. ±${stop.toleranceSec ?? 30} s</div></div>
           <div class="row">
             <button type="button" data-edit="${key}">Edytuj</button>
             <button type="button" data-del="${key}">Usuń</button>
           </div>
         `;
-        row.querySelector("[data-edit]").addEventListener("click", () => {
-          fillStopForm(stop);
-          if (map) map.setView([stop.lat, stop.lng], 16);
-        });
-        row.querySelector("[data-del]").addEventListener("click", async () => {
-          await remove(ref(db, `stops/${key}`));
-          document.getElementById("stopStatus").textContent = `Usunięto: ${stop.name}`;
-        });
+        row.querySelector("[data-edit]").addEventListener("click", () => { fillStopForm(stop); if (map) map.setView([stop.lat, stop.lng], 16); });
+        row.querySelector("[data-del]").addEventListener("click", async () => { await remove(ref(db, `stops/${key}`)); });
         list.appendChild(row);
       });
     }
 
     async function stopGps() {
-      if (watchId !== null && "geolocation" in navigator) {
-        navigator.geolocation.clearWatch(watchId);
-        watchId = null;
-      }
+      if (watchId !== null && "geolocation" in navigator) { navigator.geolocation.clearWatch(watchId); watchId = null; }
       tramActive = false;
       updateShareTilesUI();
       updateMiniMap();
-
-      if (auth.currentUser) {
-        try {
-          await update(ref(db, "tram"), { active: false, updatedAt: Date.now() });
-        } catch (_) {}
-      }
+      if (auth.currentUser) { try { await update(ref(db, "tram"), { active: false, updatedAt: Date.now() }); } catch (_) {} }
     }
 
     function startGps() {
-      if (!("geolocation" in navigator)) {
-        shareStatusSub.textContent = "Brak wsparcia GPS w przeglądarce";
-        return;
-      }
-      if (watchId !== null) {
-        navigator.geolocation.clearWatch(watchId);
-        watchId = null;
-      }
-
+      if (!("geolocation" in navigator)) { shareStatusSub.textContent = "Brak wsparcia GPS w przeglądarce"; return; }
+      if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
       tramActive = true;
       updateShareTilesUI();
       shareStatusSub.textContent = "Pobieranie pozycji GPS...";
-
       watchId = navigator.geolocation.watchPosition(
         async (pos) => {
           const { latitude: lat, longitude: lng, speed } = pos.coords;
@@ -728,18 +487,9 @@
           tramActive = true;
           updateShareTilesUI();
           updateMiniMap();
-          await update(ref(db, "tram"), {
-            active: true,
-            lat,
-            lng,
-            speed: typeof speed === "number" ? speed : 0,
-            delaySec,
-            updatedAt: Date.now()
-          });
+          await update(ref(db, "tram"), { active: true, lat, lng, speed: typeof speed === "number" ? speed : 0, delaySec, updatedAt: Date.now() });
         },
-        (err) => {
-          shareStatusSub.textContent = `Błąd GPS: ${err.message}`;
-        },
+        (err) => { shareStatusSub.textContent = `Błąd GPS: ${err.message}`; },
         { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
       );
     }
@@ -759,12 +509,8 @@
       const lng = Number(document.getElementById("stopLng").value);
       const toleranceSec = Number(document.getElementById("stopTol").value || 30);
       const status = document.getElementById("stopStatus");
-
-      if (!name || Number.isNaN(lat) || Number.isNaN(lng)) {
-        status.innerHTML = '<span class="err">Podaj nazwę oraz poprawne lat/lng.</span>';
-        return;
-      }
-      await set(ref(db, `stops/${toStopKey(name)}`), { name, lat, lng, toleranceSec });
+      if (!name || Number.isNaN(lat) || Number.isNaN(lng)) { status.innerHTML = '<span class="err">Podaj nazwę oraz poprawne lat/lng.</span>'; return; }
+      await set(ref(db, `stops/${toKey(name)}`), { name, lat, lng, toleranceSec });
       status.innerHTML = `<span class="ok-txt">Zapisano: ${name}</span>`;
     });
 
@@ -779,16 +525,23 @@
         const delta = Number(btn.dataset.delay);
         delaySec = delta === 0 ? 0 : delaySec + delta;
         await update(ref(db, "tram"), { delaySec, updatedAt: Date.now() });
-        document.getElementById("delayStatus").textContent =
-          `Bieżąca korekta: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
+        document.getElementById("delayStatus").textContent = `Bieżąca korekta: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
         renderCurrentCourse();
       });
+    });
+
+    document.getElementById("clearScheduleBtn").addEventListener("click", async () => {
+      scheduleData = structuredClone(EMPTY_SCHEDULE);
+      document.getElementById("scheduleArea").value = JSON.stringify(scheduleData, null, 2);
+      await set(ref(db, "schedule"), scheduleData);
+      renderCurrentCourse();
+      document.getElementById("scheduleStatus").innerHTML = '<span class="ok-txt">Wyczyszczono rozkład.</span>';
     });
 
     document.getElementById("saveScheduleBtn").addEventListener("click", async () => {
       const status = document.getElementById("scheduleStatus");
       try {
-        const parsed = JSON.parse(document.getElementById("scheduleArea").value);
+        const parsed = JSON.parse(document.getElementById("scheduleArea").value || "{}");
         scheduleData = parsed;
         await set(ref(db, "schedule"), parsed);
         renderCurrentCourse();
@@ -802,10 +555,7 @@
       e.preventDefault();
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
-      if (!email || !password) {
-        authError.textContent = "Wpisz e-mail i hasło.";
-        return;
-      }
+      if (!email || !password) { authError.textContent = "Wpisz e-mail i hasło."; return; }
       authSubmit.disabled = true;
       authError.textContent = "Logowanie...";
       try {
@@ -813,60 +563,38 @@
         authError.textContent = "";
         if (cred.user) setScreen(true);
       } catch (err) {
-        authError.textContent = `Błąd (${err?.code || "auth"}): ${err?.message || err}`;
+        const code = err?.code || "";
+        authError.textContent = (code === "auth/wrong-password" || code === "auth/invalid-credential")
+          ? "Złe hasło." : `Błąd (${code || "auth"}): ${err?.message || err}`;
         setScreen(false);
-      } finally {
-        authSubmit.disabled = false;
-      }
+      } finally { authSubmit.disabled = false; }
     });
 
     logoutBtn.addEventListener("click", async () => {
       logoutBtn.disabled = true;
-      try {
-        await stopGps();
-        await signOut(auth);
-        setScreen(false);
-      } finally {
-        logoutBtn.disabled = false;
-      }
+      try { await stopGps(); await signOut(auth); setScreen(false); } finally { logoutBtn.disabled = false; }
     });
 
     onAuthStateChanged(auth, (user) => {
       const loggedIn = Boolean(user);
       setScreen(loggedIn);
       clearListeners();
-      if (courseTimer) {
-        clearInterval(courseTimer);
-        courseTimer = null;
-      }
-
-      if (!loggedIn) {
-        logoutEmail.textContent = "Zakończ sesję";
-        stopGps();
-        return;
-      }
+      if (courseTimer) { clearInterval(courseTimer); courseTimer = null; }
+      if (!loggedIn) { logoutEmail.textContent = "Zakończ sesję"; stopGps(); return; }
 
       const label = user.email || user.uid;
       document.getElementById("sessionInfo").textContent = `Zalogowano: ${label}`;
       logoutEmail.textContent = label;
 
       setTimeout(() => {
-        if (map) {
-          map.invalidateSize();
-          if (!Object.keys(stopsData).length && lodzBounds) map.fitBounds(lodzBounds);
-        }
-        if (miniMap) {
-          miniMap.invalidateSize();
-          updateMiniMap();
-        }
+        if (map) { map.invalidateSize(); if (!Object.keys(stopsData).length && lodzBounds) map.fitBounds(lodzBounds); }
+        if (miniMap) { miniMap.invalidateSize(); updateMiniMap(); }
       }, 150);
 
       renderCurrentCourse();
       courseTimer = setInterval(renderCurrentCourse, 1000);
 
-      const onErr = (name) => (err) => {
-        telemetryBar.textContent = `Błąd DB (${name}): ${err?.code || err?.message || err}`;
-      };
+      const onErr = (name) => (err) => { telemetryBar.textContent = `Błąd DB (${name}): ${err?.code || err?.message || err}`; };
 
       unsubs.push(
         onValue(ref(db, "tram"), (snap) => {
@@ -874,25 +602,17 @@
           delaySec = typeof d.delaySec === "number" ? d.delaySec : 0;
           tramActive = Boolean(d.active);
           tramCoords = isInLodz(d.lat, d.lng) ? { lat: d.lat, lng: d.lng } : null;
-
           const sign = delaySec >= 0 ? "+" : "";
           telemetryBar.textContent = `GPS: ${tramActive ? "LIVE" : "OFF"} · korekta: ${sign}${delaySec} s`;
           document.getElementById("delayStatus").textContent = `Bieżąca korekta: ${sign}${delaySec} s`;
-          updateShareTilesUI();
-          updateMiniMap();
-          renderCurrentCourse();
+          updateShareTilesUI(); updateMiniMap(); renderCurrentCourse();
         }, onErr("tram")),
-        onValue(ref(db, "stops"), (snap) => {
-          stopsData = snap.val() || {};
-          renderStops();
-        }, onErr("stops")),
+        onValue(ref(db, "stops"), (snap) => { stopsData = snap.val() || {}; renderStops(); }, onErr("stops")),
         onValue(ref(db, "schedule"), (snap) => {
           const val = snap.val();
-          if (val) scheduleData = val;
+          scheduleData = val && typeof val === "object" ? val : EMPTY_SCHEDULE;
           const area = document.getElementById("scheduleArea");
-          if (document.activeElement !== area) {
-            area.value = JSON.stringify(val || DEFAULT_SCHEDULE, null, 2);
-          }
+          if (document.activeElement !== area) area.value = JSON.stringify(scheduleData, null, 2);
           renderCurrentCourse();
         }, onErr("schedule"))
       );
