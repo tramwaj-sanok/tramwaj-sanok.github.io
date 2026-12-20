@@ -3,259 +3,405 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sterownik — motorniczy</title>
+  <title>SRG-6000P — Sterownik motorniczego</title>
   <style>
-    * { box-sizing: border-box; }
-    body {
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
       margin: 0;
       min-height: 100vh;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: #07090d;
-      color: #f8fafc;
-      display: grid;
-      grid-template-rows: auto 1fr auto;
+      background: #06080b;
+      color: #f1f5f9;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
     }
     .hidden { display: none !important; }
-    .top-bar {
-      padding: 12px 18px;
-      background: #0f141c;
-      border-bottom: 2px solid #1e293b;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .clock {
-      font-variant-numeric: tabular-nums;
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      color: #facc15;
-    }
-    .dir-box {
-      padding: 18px 20px;
-      background: #111827;
-      border-bottom: 2px solid #2563eb;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .dir-label {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-      color: #93c5fd;
-      font-weight: 700;
-    }
-    .dir-value {
-      font-size: clamp(24px, 4.2vw, 38px);
-      font-weight: 900;
-      line-height: 1.1;
-    }
-    .course-meta {
-      font-size: 14px;
-      color: #cbd5e1;
-      font-variant-numeric: tabular-nums;
-    }
-    .screen {
-      padding: 16px;
-      display: grid;
-      gap: 14px;
-      align-content: start;
-      max-width: 1100px;
-      width: 100%;
-      margin: 0 auto;
-    }
-    .stop-card {
-      border-radius: 14px;
-      padding: 18px 20px;
-      border: 2px solid #334155;
-      background: #111622;
-      display: grid;
-      gap: 8px;
-    }
-    .stop-card.current {
-      border-color: #facc15;
-      background: #1c190b;
-    }
-    .stop-card.next {
-      border-color: #38bdf8;
-      background: #0d1b2a;
-    }
-    .slot-title {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: #94a3b8;
-      font-weight: 700;
-    }
-    .stop-main {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .stop-name {
-      font-size: clamp(22px, 3.6vw, 34px);
-      font-weight: 800;
-    }
-    .stop-time {
-      font-size: clamp(22px, 3.5vw, 32px);
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      color: #fef08a;
-    }
-    .stop-sub {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 16px;
-      font-variant-numeric: tabular-nums;
-    }
-    .pill {
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-    .pill.ontime { background: #14532d; color: #bbf7d0; border: 1px solid #22c55e88; }
-    .pill.delayed { background: #7c2d12; color: #fed7aa; border: 1px solid #fb923c; }
-    .pill.early { background: #1e3a8a; color: #bfdbfe; border: 1px solid #60a5fa; }
-    .bottom-bar {
-      padding: 12px 16px;
-      background: #0f141c;
-      border-top: 1px solid #1e293b;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    button, select, input {
-      padding: 9px 12px;
-      border-radius: 8px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
-      font-weight: 700;
-      font-size: 13px;
-    }
-    button { cursor: pointer; }
-    button.active { background: #2563eb; border-color: #60a5fa; }
-    .meta { font-size: 12px; color: #94a3b8; }
 
     /* Ekran logowania */
     .login-wrap {
-      grid-column: 1 / -1;
+      min-height: 100vh;
       display: grid;
       place-items: center;
-      padding: 24px 16px;
+      padding: 16px;
+      background: #070a0f;
     }
     .login-card {
       width: 100%;
-      max-width: 400px;
-      background: #111622;
-      border: 2px solid #2563eb;
-      border-radius: 14px;
+      max-width: 410px;
+      background: #0e141d;
+      border: 2px solid #0e7490;
+      border-radius: 10px;
       padding: 20px;
       display: grid;
       gap: 12px;
     }
-    .login-card h1 {
-      margin: 0;
-      font-size: 20px;
-    }
-    .login-card label {
-      display: grid;
-      gap: 5px;
-      font-size: 12px;
-      color: #cbd5e1;
-      font-weight: 600;
-    }
+    .login-card h1 { margin: 0; font-size: 20px; color: #eab308; }
+    .login-card label { display: grid; gap: 5px; font-size: 12px; color: #cbd5e1; }
     .login-card input {
-      background: #090d14;
-      font-weight: 500;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #06090e;
+      color: #fff;
       font-size: 14px;
+    }
+    .login-btn {
+      padding: 11px;
+      border-radius: 6px;
+      border: 1px solid #22d3ee;
+      background: #0e7490;
+      color: #fff;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .auth-msg { font-size: 12px; color: #fca5a5; min-height: 16px; }
+
+    /* Obudowa sterownika R&G SRG-6000P */
+    .bezel-wrap {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 10px;
+    }
+    .srg-frame {
+      width: 100%;
+      max-width: 980px;
+      background: #2b3036;
+      border: 3px solid #475569;
+      border-radius: 16px;
+      padding: 10px 14px 14px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+    }
+    .srg-top-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      color: #cbd5e1;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+      padding: 0 4px;
+    }
+    .srg-screen {
+      background: #040507;
+      border: 3px solid #111827;
+      display: grid;
+      grid-template-columns: 74px 1fr;
+      min-height: 510px;
+    }
+
+    /* Lewa belka ikon */
+    .rail {
+      background: #07090d;
+      border-right: 2px solid #1e293b;
+      display: grid;
+      grid-template-rows: repeat(8, 1fr);
+      gap: 4px;
+      padding: 4px;
+    }
+    .rail-btn {
+      border: 1px solid #1e293b;
+      border-radius: 4px;
+      background: #0b6e84;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    .rail-btn.warn { background: #b91c1c; font-size: 20px; }
+    .rail-btn.ok { background: #15803d; font-size: 18px; }
+    .rail-btn.mute { background: #991b1b; font-size: 16px; }
+    .rail-btn.menu { background: #0e7490; font-size: 11px; letter-spacing: 0.04em; }
+
+    /* Główny ekran SRG */
+    .main-pane {
+      padding: 8px 10px;
+      display: grid;
+      grid-template-rows: auto auto auto 1fr auto auto;
+      gap: 7px;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .dir-title {
+      font-size: 24px;
+      font-weight: 700;
+      color: #e2e8f0;
+      line-height: 1.1;
+    }
+    .clock {
+      font-variant-numeric: tabular-nums;
+      font-size: 42px;
+      font-weight: 800;
+      color: #d4a72c;
+      line-height: 1;
+      letter-spacing: 0.02em;
+    }
+    .dest-box {
+      background: #3b3d40;
+      border: 2px solid #6b7280;
+      padding: 7px 14px;
+      font-size: 32px;
+      font-weight: 700;
+      color: #d4a72c;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .line-ip-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 2px;
+    }
+    .line-text {
+      font-size: 24px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+    .line-text em {
+      font-style: italic;
+      font-weight: 900;
+      color: #ffffff;
+    }
+    .ip-badge {
+      background: #140905;
+      border: 2px solid #ea580c;
+      color: #fb923c;
+      padding: 3px 12px;
+      font-size: 22px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .stop-counter {
+      font-size: 24px;
+      font-weight: 700;
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+    .curr-banner {
+      background: #0b6b82;
+      border: 2px solid #1696b5;
+      padding: 10px 14px;
+      text-align: center;
+      display: grid;
+      align-content: center;
+      gap: 3px;
+    }
+    .curr-stop-name {
+      font-size: 30px;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.15;
+    }
+    .curr-stop-sub {
+      font-size: 19px;
+      font-weight: 600;
+      color: #e0f2fe;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .next-grid {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      gap: 6px;
+      align-items: stretch;
+    }
+    .delta-box {
+      background: #0b6b82;
+      border: 2px solid #1696b5;
+      display: grid;
+      place-items: center;
+      font-size: 38px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+      padding: 4px 8px;
+    }
+    .delta-box.delayed { background: #7c2d12; border-color: #fb923c; color: #ffedd5; }
+    .delta-box.early { background: #1e3a8a; border-color: #60a5fa; color: #dbeafe; }
+    .delta-box.ontime { background: #0b6b82; border-color: #22d3ee; color: #ffffff; }
+
+    .next-stack {
+      display: grid;
+      grid-template-rows: 1fr 1fr;
+      gap: 4px;
+    }
+    .next-row {
+      background: #09586c;
+      border: 1px solid #15809a;
+      padding: 5px 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .next-time { color: #fef08a; }
+
+    /* Dolny pasek przycisków jak na SRG-6000P */
+    .cmd-bar {
+      display: grid;
+      grid-template-columns: 1.25fr 68px 76px 76px 68px 1.25fr;
+      gap: 6px;
+      height: 54px;
+    }
+    .cmd-btn {
+      border: 2px solid #22d3ee;
+      border-radius: 4px;
+      background: #0b6b82;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 19px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .cmd-btn:active { filter: brightness(1.2); }
+    .cmd-btn.cancel {
+      background: #cbd5e1;
+      border-color: #f8fafc;
+      color: #94a3b8;
+      font-size: 24px;
+    }
+    .cmd-btn.confirm {
+      background: #cbd5e1;
+      border-color: #f8fafc;
+      color: #64748b;
+      font-size: 24px;
+    }
+    .cmd-btn.confirm.ready {
+      background: #15803d;
+      border-color: #4ade80;
+      color: #ffffff;
+    }
+    .cmd-btn.active-auto {
+      outline: 2px solid #facc15;
+    }
+
+    .course-drawer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      background: #0b111a;
+      border: 1px solid #1e293b;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .course-drawer select {
+      background: #111827;
+      color: #facc15;
+      border: 1px solid #0e7490;
+      padding: 5px 8px;
+      font-weight: 700;
+    }
+
+    @media (max-width: 760px) {
+      .srg-screen { grid-template-columns: 52px 1fr; }
+      .clock { font-size: 28px; }
+      .dest-box { font-size: 22px; }
+      .curr-stop-name { font-size: 22px; }
+      .next-grid { grid-template-columns: 120px 1fr; }
+      .delta-box { font-size: 24px; }
+      .cmd-bar { grid-template-columns: repeat(3, 1fr); height: auto; }
+      .cmd-btn { min-height: 46px; font-size: 15px; }
     }
   </style>
 </head>
 <body>
-  <div id="topBar" class="top-bar hidden">
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-      <select id="courseSelect" title="Wybór kursu"></select>
-      <button id="autoBtn" type="button" class="active">AUTO</button>
-    </div>
-    <div style="display:flex;gap:12px;align-items:center;">
-      <div id="clockBox" class="clock">--:--:--</div>
-      <button id="logoutBtn" type="button">Wyloguj</button>
-    </div>
-  </div>
-
+  <!-- Logowanie (te same dane co udostępnianie lokalizacji) -->
   <div id="loginWrap" class="login-wrap">
     <div class="login-card">
-      <h1>Sterownik — logowanie</h1>
-      <div class="meta">Użyj tych samych danych, co do udostępniania lokalizacji.</div>
+      <h1>R&amp;G SRG-6000P — Logowanie</h1>
+      <div style="font-size:12px;color:#94a3b8;">Użyj tych samych danych, co do udostępniania lokalizacji.</div>
       <label>E-mail
         <input id="emailInput" type="email" autocomplete="username" placeholder="motorniczy@domena.pl" />
       </label>
       <label>Hasło
         <input id="passwordInput" type="password" autocomplete="current-password" placeholder="••••••••" />
       </label>
-      <button id="loginBtn" type="button" class="active">Zaloguj się</button>
-      <div id="authMsg" class="meta"></div>
+      <button id="loginBtn" class="login-btn" type="button">Zaloguj do sterownika</button>
+      <div id="authMsg" class="auth-msg"></div>
     </div>
   </div>
 
-  <div id="driverApp" class="hidden" style="display:grid;grid-template-rows:auto 1fr;">
-    <div class="dir-box">
-      <div>
-        <div class="dir-label">Kierunek</div>
-        <div id="dirValue" class="dir-value">—</div>
+  <!-- Widok sterownika -->
+  <div id="driverWrap" class="bezel-wrap hidden">
+    <div class="srg-frame">
+      <div class="srg-top-label">
+        <span>&#9650; R&amp;G</span>
+        <span>SRG-6000P</span>
       </div>
-      <div id="courseMeta" class="course-meta">Kurs —</div>
-    </div>
 
-    <main class="screen">
-      <section class="stop-card current">
-        <div class="slot-title">Przystanek</div>
-        <div class="stop-main">
-          <div id="currName" class="stop-name">—</div>
-          <div id="currTime" class="stop-time">--:--:--</div>
-        </div>
-        <div class="stop-sub">
-          <div id="currDelta">—</div>
-          <span id="currPill" class="pill ontime">O czasie</span>
-        </div>
-      </section>
+      <div class="srg-screen">
+        <aside class="rail">
+          <button id="railCourse" class="rail-btn" type="button" title="Kurs">Kurs</button>
+          <button class="rail-btn" type="button" title="Łączność">&#128241;</button>
+          <button class="rail-btn" type="button" title="Kasownik">&#128424;</button>
+          <button class="rail-btn warn" type="button" title="Alarm">!</button>
+          <button class="rail-btn" type="button" title="Kamery">&#127909;</button>
+          <button class="rail-btn ok" type="button" title="Rozmowa">&#128222;</button>
+          <button class="rail-btn mute" type="button" title="Zapowiedzi">&#128263;</button>
+          <button id="railMenu" class="rail-btn menu" type="button" title="Wybór kursu">&#9776; MENU</button>
+        </aside>
 
-      <section class="stop-card next">
-        <div class="slot-title">Następny przystanek</div>
-        <div class="stop-main">
-          <div id="nextName" class="stop-name">—</div>
-          <div id="nextTime" class="stop-time">--:--:--</div>
-        </div>
-        <div class="stop-sub">
-          <div id="nextDelta">—</div>
-          <span id="nextPill" class="pill ontime">O czasie</span>
-        </div>
-      </section>
-    </main>
-  </div>
+        <section class="main-pane">
+          <div class="header-row">
+            <div class="dir-title">Kierunek:</div>
+            <div id="clockBox" class="clock">--:--:--</div>
+          </div>
 
-  <div id="bottomBar" class="bottom-bar hidden">
-    <div id="telemetryInfo" class="meta">Telemetria: oczekiwanie...</div>
-    <div class="actions">
-      <button id="prevStopBtn" type="button">◀ Poprzedni</button>
-      <button id="nextStopBtn" type="button">Następny ▶</button>
+          <div id="destBox" class="dest-box">—</div>
+
+          <div class="line-ip-row">
+            <div class="line-text">Linia: <em id="lineVal">T01/</em></div>
+            <div id="ipBadge" class="ip-badge">IP[09]:1</div>
+          </div>
+
+          <div id="stopCounter" class="stop-counter">Przystanek: 0/0</div>
+
+          <div class="curr-banner">
+            <div id="currName" class="curr-stop-name">—</div>
+            <div id="currSub" class="curr-stop-sub">—</div>
+          </div>
+
+          <div class="next-grid">
+            <div id="deltaBox" class="delta-box ontime">00:00</div>
+            <div class="next-stack">
+              <div id="nextRow1" class="next-row">—</div>
+              <div id="nextRow2" class="next-row">—</div>
+            </div>
+          </div>
+
+          <div id="courseDrawer" class="course-drawer hidden">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span>Kurs:</span>
+              <select id="courseSelect"></select>
+              <span id="modeBadge" style="color:#38bdf8;font-weight:800;">AUTO</span>
+            </div>
+            <div id="telemetryMeta" style="color:#94a3b8;">GPS: OFF · korekta: 0 s</div>
+          </div>
+
+          <div class="cmd-bar">
+            <button id="changeCourseBtn" class="cmd-btn" type="button">Zmień Kurs</button>
+            <button id="prevBtn" class="cmd-btn" type="button">&#9664;</button>
+            <button id="autoBtn" class="cmd-btn cancel" type="button" title="Powrót do AUTO">&#10005;</button>
+            <button id="confirmBtn" class="cmd-btn confirm" type="button" title="Zatwierdź wybór">&#10003;</button>
+            <button id="nextBtn" class="cmd-btn" type="button">&#9654;</button>
+            <button id="logoutBtn" class="cmd-btn" type="button">Wymelduj</button>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 
@@ -279,56 +425,44 @@
       appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
-
     const STOP_STEP_SEC = 30;
     const DWELL_STEP_SEC = 30;
     const TOLERANCE_SEC = 30;
 
-    const DIRECTIONS = {
+    const FALLBACK_DIRECTIONS = {
       to_plac: {
-        label: "Północna → Plac Niepodległości",
+        label: "Plac Niepodległości",
+        line: "T01/",
         departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
         stops: [
-          "Północna",
-          "Franciszkańska / Smugowa",
-          "Wojska Polskiego",
-          "Źródłowa",
-          "Park Staromiejski",
-          "Legionów / Gdańska",
-          "Zielona / Kościuszki",
-          "Mickiewicza / Kościuszki",
-          "Ratuszowa / Piotrkowska",
-          "Plac Niepodległości"
+          "Północna", "Franciszkańska / Smugowa", "Wojska Polskiego", "Źródłowa",
+          "Park Staromiejski", "Legionów / Gdańska", "Zielona / Kościuszki",
+          "Mickiewicza / Kościuszki", "Ratuszowa / Piotrkowska", "Plac Niepodległości"
         ]
       },
       to_polnocna: {
-        label: "Plac Niepodległości → Północna",
+        label: "Północna",
+        line: "T02/",
         departures: ["12:30:00", "13:30:00", "14:30:00", "15:30:00", "16:30:00"],
         stops: [
-          "Plac Niepodległości",
-          "Ratuszowa / Piotrkowska",
-          "Mickiewicza / Kościuszki",
-          "Zielona / Kościuszki",
-          "Legionów / Gdańska",
-          "Park Staromiejski",
-          "Źródłowa",
-          "Wojska Polskiego",
-          "Franciszkańska / Smugowa",
-          "Północna"
+          "Plac Niepodległości", "Ratuszowa / Piotrkowska", "Mickiewicza / Kościuszki",
+          "Zielona / Kościuszki", "Legionów / Gdańska", "Park Staromiejski",
+          "Źródłowa", "Wojska Polskiego", "Franciszkańska / Smugowa", "Północna"
         ]
       }
     };
 
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
     function toSec(hms) {
-      const [h = 0, m = 0, s = 0] = hms.split(":").map(Number);
+      const [h = 0, m = 0, s = 0] = String(hms || "0:0:0").split(":").map(Number);
       return h * 3600 + m * 60 + s;
     }
 
     function fromSec(sec) {
-      const n = ((sec % 86400) + 86400) % 86400;
+      const n = ((Math.round(sec) % 86400) + 86400) % 86400;
       return [
         String(Math.floor(n / 3600)).padStart(2, "0"),
         String(Math.floor((n % 3600) / 60)).padStart(2, "0"),
@@ -336,210 +470,42 @@
       ].join(":");
     }
 
-    function fmtDuration(sec) {
+    function fmtSignedMMSS(sec) {
+      const sign = sec > 0 ? "+" : sec < 0 ? "-" : "";
       const abs = Math.abs(Math.round(sec));
-      const m = Math.floor(abs / 60);
-      const s = abs % 60;
-      return m ? `${m} min ${s} s` : `${s} s`;
+      const mm = String(Math.floor(abs / 60)).padStart(2, "0");
+      const ss = String(abs % 60).padStart(2, "0");
+      return `${sign}${mm}:${ss}`;
     }
 
-    function buildCourses() {
-      const all = [];
-      Object.values(DIRECTIONS).forEach((dir) => {
-        dir.departures.forEach((start) => {
-          let cursor = toSec(start);
-          const stops = dir.stops.map((name, idx) => {
-            const arr = cursor + (idx === 0 ? 0 : STOP_STEP_SEC);
-            const dep = arr + DWELL_STEP_SEC;
-            cursor = dep;
-            return { name, arr, dep };
-          });
-          all.push({
-            direction: dir.label,
-            startSec: toSec(start),
-            endSec: stops[stops.length - 1].dep,
+    function fmtHM(sec) {
+      return fromSec(sec).slice(0, 5);
+    }
+
+    function normalizeDirections(raw) {
+      if (!raw || typeof raw !== "object") return FALLBACK_DIRECTIONS;
+      const src = raw.directions && typeof raw.directions === "object" ? raw.directions : raw;
+      const out = {};
+      for (const [key, val] of Object.entries(src)) {
+        if (!val || typeof val !== "object") continue;
+        const deps = Array.isArray(val.departures)
+          ? val.departures
+          : val.departures ? Object.values(val.departures) : [];
+        const stops = Array.isArray(val.stops)
+          ? val.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
+          : val.stops ? Object.values(val.stops).map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean) : [];
+        if (deps.length && stops.length) {
+          out[key] = {
+            label: val.label || key,
+            line: val.line || "T01/",
+            departures: deps,
             stops
-          });
-        });
-      });
-      return all.sort((a, b) => a.startSec - b.startSec);
+          };
+        }
+      }
+      return Object.keys(out).length ? out : FALLBACK_DIRECTIONS;
     }
 
-    const COURSES = buildCourses();
-    const courseSelect = document.getElementById("courseSelect");
-    COURSES.forEach((c, i) => {
-      const opt = document.createElement("option");
-      opt.value = i;
-      opt.textContent = `${fromSec(c.startSec)} · ${c.direction}`;
-      courseSelect.appendChild(opt);
-    });
-
-    const loginWrap = document.getElementById("loginWrap");
-    const topBar = document.getElementById("topBar");
-    const driverApp = document.getElementById("driverApp");
-    const bottomBar = document.getElementById("bottomBar");
-    const authMsg = document.getElementById("authMsg");
-
-    let autoMode = true;
-    let manualCourseIdx = 0;
-    let manualStopOffset = 0;
-    let delaySec = 0;
-    let telemetryActive = false;
-    let unsubscribeTram = null;
-    let clockTimer = null;
-
-    document.getElementById("loginBtn").addEventListener("click", async () => {
-      authMsg.textContent = "Logowanie...";
-      try {
-        await signInWithEmailAndPassword(
-          auth,
-          document.getElementById("emailInput").value.trim(),
-          document.getElementById("passwordInput").value
-        );
-        authMsg.textContent = "";
-      } catch (err) {
-        authMsg.textContent = "Błąd logowania: " + err.message;
-      }
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      await signOut(auth);
-    });
-
-    const autoBtn = document.getElementById("autoBtn");
-    autoBtn.addEventListener("click", () => {
-      autoMode = true;
-      manualStopOffset = 0;
-      autoBtn.classList.add("active");
-      render();
-    });
-
-    courseSelect.addEventListener("change", () => {
-      autoMode = false;
-      manualCourseIdx = Number(courseSelect.value);
-      manualStopOffset = 0;
-      autoBtn.classList.remove("active");
-      render();
-    });
-
-    document.getElementById("prevStopBtn").addEventListener("click", () => {
-      autoMode = false;
-      manualStopOffset -= 1;
-      autoBtn.classList.remove("active");
-      render();
-    });
-
-    document.getElementById("nextStopBtn").addEventListener("click", () => {
-      autoMode = false;
-      manualStopOffset += 1;
-      autoBtn.classList.remove("active");
-      render();
-    });
-
-    function classifyTiming(diffSec) {
-      if (diffSec > TOLERANCE_SEC) {
-        return { cls: "delayed", label: `Po czasie (+${fmtDuration(diffSec)})` };
-      }
-      if (diffSec < -TOLERANCE_SEC) {
-        return { cls: "early", label: `Przed czasem (-${fmtDuration(diffSec)})` };
-      }
-      return { cls: "ontime", label: "O czasie" };
-    }
-
-    function pickCourseIdx(nowSec) {
-      const liveIdx = COURSES.findIndex((c) => nowSec >= c.startSec && nowSec <= c.endSec);
-      if (liveIdx !== -1) return liveIdx;
-      const nextIdx = COURSES.findIndex((c) => nowSec < c.startSec);
-      return nextIdx !== -1 ? nextIdx : COURSES.length - 1;
-    }
-
-    function renderSlot(prefix, stop, nowSec) {
-      const nameEl = document.getElementById(`${prefix}Name`);
-      const timeEl = document.getElementById(`${prefix}Time`);
-      const deltaEl = document.getElementById(`${prefix}Delta`);
-      const pillEl = document.getElementById(`${prefix}Pill`);
-
-      if (!stop) {
-        nameEl.textContent = "Koniec trasy";
-        timeEl.textContent = "—";
-        deltaEl.textContent = "";
-        pillEl.className = "pill ontime";
-        pillEl.textContent = "O czasie";
-        return;
-      }
-
-      const schedDep = stop.dep;
-      const liveDep = schedDep + delaySec;
-      const diffFromPlan = liveDep - schedDep;
-      const untilSchedDep = schedDep - nowSec;
-
-      nameEl.textContent = stop.name;
-      timeEl.textContent = `odj. ${fromSec(schedDep)}`;
-
-      if (untilSchedDep >= 0) {
-        deltaEl.textContent = `Do planowego odjazdu: ${fmtDuration(untilSchedDep)} (szac. ${fromSec(liveDep)})`;
-      } else {
-        deltaEl.textContent = `Po planowym odjeździe: ${fmtDuration(untilSchedDep)}`;
-      }
-
-      const status = classifyTiming(diffFromPlan);
-      pillEl.className = `pill ${status.cls}`;
-      pillEl.textContent = status.label;
-    }
-
-    function render() {
-      const now = new Date();
-      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-      document.getElementById("clockBox").textContent = fromSec(nowSec);
-
-      const courseIdx = autoMode ? pickCourseIdx(nowSec) : manualCourseIdx;
-      const course = COURSES[courseIdx] || COURSES[0];
-      courseSelect.value = String(courseIdx);
-
-      document.getElementById("dirValue").textContent = course.direction;
-      document.getElementById("courseMeta").textContent =
-        `Kurs ${fromSec(course.startSec)} – ${fromSec(course.endSec)}`;
-
-      let stopIdx = course.stops.findIndex((s) => nowSec <= s.dep + delaySec);
-      if (stopIdx === -1) stopIdx = course.stops.length - 1;
-      if (!autoMode) {
-        stopIdx = Math.max(0, Math.min(course.stops.length - 1, stopIdx + manualStopOffset));
-      }
-
-      renderSlot("curr", course.stops[stopIdx], nowSec);
-      renderSlot("next", course.stops[stopIdx + 1] || null, nowSec);
-    }
-
-    onAuthStateChanged(auth, (user) => {
-      const logged = Boolean(user);
-      loginWrap.classList.toggle("hidden", logged);
-      topBar.classList.toggle("hidden", !logged);
-      driverApp.classList.toggle("hidden", !logged);
-      bottomBar.classList.toggle("hidden", !logged);
-
-      if (unsubscribeTram) {
-        unsubscribeTram();
-        unsubscribeTram = null;
-      }
-      if (clockTimer) {
-        clearInterval(clockTimer);
-        clockTimer = null;
-      }
-
-      if (!logged) return;
-
-      unsubscribeTram = onValue(ref(db, "tram"), (snap) => {
-        const d = snap.val() || {};
-        telemetryActive = Boolean(d.active);
-        delaySec = typeof d.delaySec === "number" ? d.delaySec : 0;
-        document.getElementById("telemetryInfo").textContent =
-          `Telemetria: ${telemetryActive ? "LIVE" : "OFF"} · korekta: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
-        render();
-      });
-
-      render();
-      clockTimer = setInterval(render, 1000);
-    });
-  </script>
-</body>
-</html>
+    function buildCourses(dirs) {
+      const list = [];
+      Object.values(dirs
