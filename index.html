@@ -103,4 +103,65 @@
     const firebaseConfig = {
       apiKey: "AIzaSyByGJsDmrByuym_LF_1kD_O6BdNM1wrs60",
       authDomain: "lokalizacja-tramwaju-sanok.firebaseapp.com",
-      databaseURL:
+      databaseURL: "https://lokalizacja-tramwaju-sanok-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "lokalizacja-tramwaju-sanok",
+      storageBucket: "lokalizacja-tramwaju-sanok.firebasestorage.app",
+      messagingSenderId: "711623472858",
+      appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const map = L.map("map").setView([51.7592, 19.4560], 13);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    const tramIcon = L.divIcon({
+      className: "",
+      html: `<div style="background:#eab308;color:#111;border:3px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5)">T</div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14]
+    });
+
+    let marker = null;
+    const badge = document.getElementById("statusBadge");
+    const msgBox = document.getElementById("messageBox");
+    const updBox = document.getElementById("updatedBox");
+
+    onValue(ref(db, "tram"), (snap) => {
+      const data = snap.val();
+      const active = Boolean(data && data.active && typeof data.lat === "number" && typeof data.lng === "number");
+
+      if (!active) {
+        if (marker) {
+          map.removeLayer(marker);
+          marker = null;
+        }
+        badge.textContent = "Poza trasą";
+        badge.className = "badge off";
+        msgBox.textContent = (data && data.message) || "Tramwaj jest obecnie poza trasą lub zjechał do zajezdni.";
+        updBox.textContent = "Lokalizacja ukryta przez administratora.";
+        return;
+      }
+
+      const latlng = [data.lat, data.lng];
+      if (!marker) {
+        marker = L.marker(latlng, { icon: tramIcon }).addTo(map);
+        map.setView(latlng, 15);
+      } else {
+        marker.setLatLng(latlng);
+      }
+
+      badge.textContent = "Na trasie";
+      badge.className = "badge live";
+      msgBox.textContent = data.message || "Tramwaj w ruchu.";
+      const timeStr = data.updatedAt ? new Date(data.updatedAt).toLocaleTimeString("pl-PL") : "teraz";
+      const speedStr = typeof data.speedKmh === "number" ? ` · ${data.speedKmh} km/h` : "";
+      updBox.textContent = `Ostatnia aktualizacja: ${timeStr}${speedStr}`;
+    });
+  </script>
+</body>
+</html>
