@@ -80,24 +80,38 @@
     </div>
 
     <div class="card">
-      <h2>Rozkład jazdy — weekendy</h2>
-      <div class="meta" style="margin: 0 0 10px;">Sobota i niedziela (do uzupełnienia dokładnych przystanków)</div>
-      <table>
-        <thead>
-          <tr>
-            <th>Godzina</th>
-            <th>Przystanek / Relacja</th>
-            <th>Dni / Uwagi</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td>11:00</td><td>Przystanek początkowy → Pętla</td><td>Sobota, niedziela</td></tr>
-          <tr><td>12:00</td><td>Pętla → Przystanek początkowy</td><td>Powrót</td></tr>
-          <tr><td>13:30</td><td>Przystanek początkowy → Pętla</td><td>Sobota, niedziela</td></tr>
-          <tr><td>14:30</td><td>Pętla → Przystanek początkowy</td><td>Powrót</td></tr>
-          <tr><td>16:00</td><td>Przystanek początkowy → Pętla</td><td>Ostatni kurs</td></tr>
-        </tbody>
-      </table>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <h2 id="scheduleTitle" style="margin:0;">Rozkład jazdy wagonu</h2>
+        <span id="courseBadge" class="badge">Oczekiwanie</span>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <button id="tabCurrent" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #3b465a;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">
+          Bieżący kurs
+        </button>
+        <button id="tabAll" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #2b3240;background:#141820;color:#cbd5e1;font-weight:600;cursor:pointer;">
+          Rozkład jazdy
+        </button>
+      </div>
+
+      <div id="viewCurrent">
+        <div id="currentCourseBox" class="notice" style="margin-bottom:12px;">Ładowanie rozkładu...</div>
+        <ul id="courseStopsList" style="list-style:none;margin:0;padding:0;display:grid;gap:8px;"></ul>
+      </div>
+
+      <div id="viewAll" style="display:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>Godziny</th>
+              <th>Relacja</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </div>
+
       <div class="meta">Strona nie zbiera danych pasażerów, nie używa cookies śledzących ani analityki.</div>
     </div>
 
