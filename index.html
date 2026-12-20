@@ -217,65 +217,70 @@
       updBox.textContent = `Ostatnia aktualizacja: ${timeStr}${speedStr}`;
     });
 
-    // Odświeżenie wymiarów mapy po załadowaniu i zmianie rozmiaru okna
     window.addEventListener("load", () => setTimeout(() => map.invalidateSize(), 100));
     window.addEventListener("resize", () => map.invalidateSize());
   </script>
 
   <script>
     (function () {
+      const STOP_STEP_SEC = 30; // odstęp między przystankami w sekundach
+
       const DIRECTIONS = {
         to_plac: {
           label: "Północna → Plac Niepodległości",
-          departures: ["12:00", "12:45", "13:30", "14:15", "15:00"],
+          departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
           stops: [
-            { name: "Północna", travelMin: 0, dwellMin: 1 },
-            { name: "Franciszkańska / Smugowa", travelMin: 3, dwellMin: 0 },
-            { name: "Wojska Polskiego", travelMin: 3, dwellMin: 0 },
-            { name: "Źródłowa", travelMin: 3, dwellMin: 0 },
-            { name: "Park Staromiejski", travelMin: 3, dwellMin: 1 },
-            { name: "Legionów / Gdańska", travelMin: 3, dwellMin: 0 },
-            { name: "Zielona / Kościuszki", travelMin: 3, dwellMin: 0 },
-            { name: "Mickiewicza / Kościuszki", travelMin: 3, dwellMin: 0 },
-            { name: "Ratuszowa / Piotrkowska", travelMin: 4, dwellMin: 0 },
-            { name: "Plac Niepodległości", travelMin: 4, dwellMin: 0 }
+            { name: "Północna", travelSec: 0, dwellSec: 0 },
+            { name: "Franciszkańska / Smugowa", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Wojska Polskiego", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Źródłowa", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Park Staromiejski", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Legionów / Gdańska", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Zielona / Kościuszki", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Mickiewicza / Kościuszki", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Ratuszowa / Piotrkowska", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Plac Niepodległości", travelSec: STOP_STEP_SEC, dwellSec: 0 }
           ]
         },
         to_polnocna: {
           label: "Plac Niepodległości → Północna",
-          departures: ["12:30", "13:15", "14:00", "14:45", "15:30"],
+          departures: ["12:30:00", "13:30:00", "14:30:00", "15:30:00", "16:30:00"],
           stops: [
-            { name: "Plac Niepodległości", travelMin: 0, dwellMin: 1 },
-            { name: "Ratuszowa / Piotrkowska", travelMin: 4, dwellMin: 0 },
-            { name: "Mickiewicza / Kościuszki", travelMin: 4, dwellMin: 0 },
-            { name: "Zielona / Kościuszki", travelMin: 3, dwellMin: 0 },
-            { name: "Legionów / Gdańska", travelMin: 3, dwellMin: 0 },
-            { name: "Park Staromiejski", travelMin: 3, dwellMin: 1 },
-            { name: "Źródłowa", travelMin: 3, dwellMin: 0 },
-            { name: "Wojska Polskiego", travelMin: 3, dwellMin: 0 },
-            { name: "Franciszkańska / Smugowa", travelMin: 3, dwellMin: 0 },
-            { name: "Północna", travelMin: 3, dwellMin: 0 }
+            { name: "Plac Niepodległości", travelSec: 0, dwellSec: 0 },
+            { name: "Ratuszowa / Piotrkowska", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Mickiewicza / Kościuszki", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Zielona / Kościuszki", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Legionów / Gdańska", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Park Staromiejski", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Źródłowa", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Wojska Polskiego", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Franciszkańska / Smugowa", travelSec: STOP_STEP_SEC, dwellSec: 0 },
+            { name: "Północna", travelSec: STOP_STEP_SEC, dwellSec: 0 }
           ]
         }
       };
 
-      function toMin(hhmm) {
-        const [h, m] = hhmm.split(":").map(Number);
-        return h * 60 + m;
+      function toSec(hms) {
+        const [h = 0, m = 0, s = 0] = hms.split(":").map(Number);
+        return h * 3600 + m * 60 + s;
       }
 
-      function fromMin(totalMin) {
-        const normalized = ((totalMin % 1440) + 1440) % 1440;
-        const h = String(Math.floor(normalized / 60)).padStart(2, "0");
-        const m = String(normalized % 60).padStart(2, "0");
-        return `${h}:${m}`;
+      function fromSec(totalSec) {
+        const normalized = ((totalSec % 86400) + 86400) % 86400;
+        const h = String(Math.floor(normalized / 3600)).padStart(2, "0");
+        const m = String(Math.floor((normalized % 3600) / 60)).padStart(2, "0");
+        const s = String(normalized % 60).padStart(2, "0");
+        return `${h}:${m}:${s}`;
       }
 
-      function fmtDiff(mins) {
-        if (mins <= 0) return "za chwilę";
-        if (mins < 60) return `za ${mins} min`;
-        const h = Math.floor(mins / 60);
-        const m = mins % 60;
+      function fmtDiffSec(sec) {
+        if (sec <= 0) return "za chwilę";
+        if (sec < 60) return `za ${sec} s`;
+        const min = Math.floor(sec / 60);
+        const rem = sec % 60;
+        if (min < 60) return rem ? `za ${min} min ${rem} s` : `za ${min} min`;
+        const h = Math.floor(min / 60);
+        const m = min % 60;
         return m ? `za ${h} godz. ${m} min` : `za ${h} godz.`;
       }
 
@@ -283,37 +288,41 @@
         const list = [];
         Object.entries(DIRECTIONS).forEach(([dirKey, dir]) => {
           dir.departures.forEach((start) => {
-            let cursor = toMin(start);
+            const startSec = toSec(start);
+            let cursor = startSec;
+
             const stops = dir.stops.map((st, sIdx) => {
-              cursor += st.travelMin;
-              const arrivalMin = cursor;
-              const departureMin = arrivalMin + (st.dwellMin || 0);
-              cursor = departureMin;
+              cursor += Number(st.travelSec || 0);
+              const arrivalSec = cursor;
+              const dwellSec = Number(st.dwellSec || 0);
+              const departureSec = arrivalSec + dwellSec;
+              cursor = departureSec;
+
               return {
                 order: sIdx + 1,
                 name: st.name,
-                arrivalMin,
-                departureMin,
-                timeLabel: st.dwellMin
-                  ? `${fromMin(arrivalMin)} (odj. ${fromMin(departureMin)})`
-                  : fromMin(arrivalMin)
+                arrivalSec,
+                departureSec,
+                timeLabel: dwellSec
+                  ? `${fromSec(arrivalSec)} (odj. ${fromSec(departureSec)})`
+                  : fromSec(arrivalSec)
               };
             });
 
-            const endMin = stops[stops.length - 1].arrivalMin;
+            const endSec = stops[stops.length - 1].arrivalSec;
             list.push({
               dirKey,
               route: dir.label,
-              start,
-              end: fromMin(endMin),
-              startMin: toMin(start),
-              endMin,
+              start: fromSec(startSec),
+              end: fromSec(endSec),
+              startSec,
+              endSec,
               stops
             });
           });
         });
 
-        return list.sort((a, b) => a.startMin - b.startMin);
+        return list.sort((a, b) => a.startSec - b.startSec);
       }
 
       const COURSES = buildCourses();
@@ -339,17 +348,17 @@
       btnCurrent?.addEventListener("click", () => setTab("current"));
       btnAll?.addEventListener("click", () => setTab("all"));
 
-      function renderStopsHtml(course, isLive, nowMin) {
+      function renderStopsHtml(course, isLive, nowSec) {
         let nextMarked = false;
         return course.stops.map((st) => {
-          const passed = isLive && nowMin > st.departureMin;
+          const passed = isLive && nowSec > st.departureSec;
           let extraStyle = "";
           let tag = "";
 
           if (passed) {
             extraStyle = "opacity:.55;";
             tag = " · minięto";
-          } else if (isLive && !nextMarked && nowMin <= st.departureMin) {
+          } else if (isLive && !nextMarked && nowSec <= st.departureSec) {
             extraStyle = "border-color:#eab308;background:#262212;";
             tag = " · następny";
             nextMarked = true;
@@ -364,14 +373,14 @@
 
       function renderSchedule() {
         const now = new Date();
-        const nowMin = now.getHours() * 60 + now.getMinutes();
+        const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
 
         let liveIdx = -1;
         let nextIdx = -1;
         COURSES.forEach((c, i) => {
-          if (nowMin >= c.startMin && nowMin <= c.endMin) {
+          if (nowSec >= c.startSec && nowSec <= c.endSec) {
             if (liveIdx === -1) liveIdx = i;
-          } else if (nextIdx === -1 && nowMin < c.startMin) {
+          } else if (nextIdx === -1 && nowSec < c.startSec) {
             nextIdx = i;
           }
         });
@@ -411,18 +420,18 @@
               renderSchedule();
             });
           } else if (liveIdx !== -1) {
-            const left = Math.max(0, shown.endMin - nowMin);
-            boxEl.innerHTML = `<strong>${shown.start} – ${shown.end}</strong> · ${shown.route} (koniec za ${left} min)`;
+            const leftSec = Math.max(0, shown.endSec - nowSec);
+            boxEl.innerHTML = `<strong>${shown.start} – ${shown.end}</strong> · ${shown.route} (koniec za ${fmtDiffSec(leftSec)})`;
           } else if (nextIdx !== -1) {
             const nxt = COURSES[nextIdx];
-            boxEl.innerHTML = `Przerwa. Następny kurs: <strong>${nxt.start} – ${nxt.end}</strong> (${fmtDiff(nxt.startMin - nowMin)})`;
+            boxEl.innerHTML = `Przerwa. Następny kurs: <strong>${nxt.start} – ${nxt.end}</strong> (${fmtDiffSec(nxt.startSec - nowSec)})`;
           } else {
             boxEl.textContent = "Wszystkie zaplanowane kursy na dziś zakończyły się.";
           }
         }
 
         if (stopsEl && shown) {
-          stopsEl.innerHTML = renderStopsHtml(shown, liveIdx === shownIdx, nowMin);
+          stopsEl.innerHTML = renderStopsHtml(shown, liveIdx === shownIdx, nowSec);
         }
 
         if (bodyEl) {
@@ -435,16 +444,16 @@
             if (i === liveIdx) {
               status = "● Trwa teraz";
               rowStyle += "background:#16653433;font-weight:600;";
-            } else if (nowMin > c.endMin) {
+            } else if (nowSec > c.endSec) {
               status = "Zakończony";
               rowStyle += "opacity:.65;";
             } else if (i === nextIdx) {
-              status = `Następny (${fmtDiff(c.startMin - nowMin)})`;
+              status = `Następny (${fmtDiffSec(c.startSec - nowSec)})`;
             }
 
-            const duration = c.endMin - c.startMin;
+            const durationSec = c.endSec - c.startSec;
             const mainRow = `<tr data-toggle-idx="${i}" style="${rowStyle}">
-              <td>${c.start} – ${c.end} <span style="color:#94a3b8;font-size:12px;">(${duration} min)</span></td>
+              <td>${c.start} – ${c.end} <span style="color:#94a3b8;font-size:12px;">(${durationSec} s)</span></td>
               <td><span style="color:#93c5fd;margin-right:6px;">${arrow}</span>${c.route}</td>
               <td>${status}</td>
             </tr>`;
@@ -460,7 +469,7 @@
                   </button>
                 </div>
                 <ul class="stops-list">
-                  ${renderStopsHtml(c, i === liveIdx, nowMin)}
+                  ${renderStopsHtml(c, i === liveIdx, nowSec)}
                 </ul>
               </td>
             </tr>`;
@@ -492,7 +501,7 @@
       }
 
       renderSchedule();
-      setInterval(renderSchedule, 15000);
+      setInterval(renderSchedule, 1000);
     })();
   </script>
 </body>
