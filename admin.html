@@ -1,1 +1,612 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel admina — Tramwaj Sanok</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #090d14;
+      color: #f8fafc;
+    }
+    .hidden { display: none !important; }
+    .app {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      gap: 14px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: #111827;
+      border: 1px solid #1e293b;
+    }
+    header h1 { margin: 0; font-size: 20px; font-weight: 800; }
+    .meta { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+    .mono { font-variant-numeric: tabular-nums; }
 
+    /* Logowanie */
+    .login-card {
+      max-width: 420px;
+      margin: 36px auto;
+      padding: 22px;
+      border-radius: 14px;
+      background: #111827;
+      border: 1px solid #334155;
+      display: grid;
+      gap: 12px;
+    }
+    .login-card label { display: grid; gap: 5px; font-size: 13px; color: #cbd5e1; }
+    input, select, textarea {
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid #334155;
+      background: #090d14;
+      color: #f8fafc;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    button {
+      padding: 10px 13px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.primary { background: #2563eb; border-color: #60a5fa; }
+    button.ok { background: #15803d; border-color: #4ade80; }
+    button.warn { background: #9a3412; border-color: #fb923c; }
+
+    /* Siatka kafelków */
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    .tile {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 4px;
+      min-height: 92px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid #334155;
+      background: #111827;
+      color: #f8fafc;
+      text-align: left;
+      text-decoration: none;
+    }
+    .tile strong { font-size: 16px; font-weight: 800; }
+    .tile.active-gps { border-color: #22c55e; background: #0d2818; }
+
+    .tile-logout {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 4px;
+      min-height: 92px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 2px solid #991b1b;
+      background: #2b0d12;
+      color: #fecaca;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+    .tile-logout:hover { background: #3f1119; border-color: #ef4444; }
+    .tile-logout:active { transform: scale(0.98); }
+    .tile-logout-title { font-size: 16px; font-weight: 800; letter-spacing: 0.02em; }
+    .tile-logout-sub { font-size: 12px; color: #fca5a5; word-break: break-all; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      padding: 14px;
+      border-radius: 14px;
+      background: #111827;
+      border: 1px solid #1e293b;
+      display: grid;
+      gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 16px; }
+    #adminMap {
+      height: 410px;
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: #090d14;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .stops-table {
+      display: grid;
+      gap: 6px;
+      max-height: 280px;
+      overflow: auto;
+    }
+    .stop-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: #090d14;
+      border: 1px solid #1e293b;
+      font-size: 13px;
+    }
+    .err { color: #fca5a5; }
+    .ok-txt { color: #86efac; }
+  </style>
+</head>
+<body>
+  <!-- Logowanie -->
+  <div id="loginView" class="login-card">
+    <h1 style="margin:0;font-size:20px;">Panel admina — logowanie</h1>
+    <div class="meta">Te same dane co do sterownika i udostępniania lokalizacji.</div>
+    <label>E-mail
+      <input id="emailInput" type="email" autocomplete="username" placeholder="admin@domena.pl" />
+    </label>
+    <label>Hasło
+      <input id="passwordInput" type="password" autocomplete="current-password" placeholder="••••••••" />
+    </label>
+    <button id="loginBtn" class="primary" type="button">Zaloguj się</button>
+    <div id="loginMsg" class="meta err"></div>
+  </div>
+
+  <!-- Panel główny -->
+  <div id="adminView" class="app hidden">
+    <header>
+      <div>
+        <h1>Panel admina — Tramwaj Sanok</h1>
+        <div id="sessionMeta" class="meta">Zalogowano</div>
+      </div>
+      <div id="gpsReadout" class="meta mono">GPS: OFF · korekta: 0 s</div>
+    </header>
+
+    <section class="tiles">
+      <button id="gpsTile" class="tile" type="button">
+        <strong id="gpsTileTitle">Start GPS</strong>
+        <span id="gpsTileSub" class="meta">Udostępniaj lokalizację do Firebase</span>
+      </button>
+
+      <a class="tile" href="./index.html" target="_blank">
+        <strong>Widok pasażera</strong>
+        <span class="meta">Otwórz index.html</span>
+      </a>
+
+      <a class="tile" href="./driver.html" target="_blank">
+        <strong>Sterownik SRG-6000P</strong>
+        <span class="meta">Otwórz driver.html</span>
+      </a>
+
+      <button id="adminLogoutTile" class="tile-logout" type="button" hidden>
+        <span class="tile-logout-title">Wyloguj</span>
+        <span id="adminLogoutEmail" class="tile-logout-sub">Zakończ sesję</span>
+      </button>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h2>Mapa przystanków (kliknij, aby pobrać współrzędne)</h2>
+          <button id="pickModeBtn" class="primary" type="button">Tryb pinezki: ON</button>
+        </div>
+        <div id="adminMap"></div>
+        <div id="mapStatus" class="meta">Kliknij na mapie, aby ustawić lat/lng przystanku.</div>
+      </div>
+
+      <div class="card">
+        <h2>Pinezka przystanku (widoczna w trybie admina)</h2>
+        <label style="display:grid;gap:4px;font-size:13px;">
+          Nazwa przystanku
+          <input id="stopNameInput" type="text" placeholder="np. Północna" />
+        </label>
+        <div class="row">
+          <label style="flex:1;display:grid;gap:4px;font-size:13px;">
+            Szerokość (lat)
+            <input id="stopLatInput" type="number" step="0.000001" placeholder="49.555000" />
+          </label>
+          <label style="flex:1;display:grid;gap:4px;font-size:13px;">
+            Długość (lng)
+            <input id="stopLngInput" type="number" step="0.000001" placeholder="22.207000" />
+          </label>
+        </div>
+        <label style="display:grid;gap:4px;font-size:13px;">
+          Tolerancja (sekundy)
+          <input id="stopTolInput" type="number" min="0" max="600" value="30" />
+        </label>
+        <div class="row">
+          <button id="saveStopBtn" class="ok" type="button">Zapisz pinezkę</button>
+          <button id="clearStopFormBtn" type="button">Wyczyść</button>
+        </div>
+        <div id="stopMsg" class="meta"></div>
+        <div id="stopsList" class="stops-table"></div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Korekta opóźnienia (delaySec)</h2>
+        <div class="row">
+          <button id="delayMinus30" type="button">-30 s</button>
+          <button id="delayZero" type="button">0 s</button>
+          <button id="delayPlus30" class="warn" type="button">+30 s</button>
+          <button id="delayPlus60" class="warn" type="button">+60 s</button>
+        </div>
+        <div id="delayMsg" class="meta">Bieżąca korekta: 0 s</div>
+      </div>
+
+      <div class="card">
+        <h2>Rozkład w Firebase (JSON pod węzłem <code>schedule</code>)</h2>
+        <textarea id="scheduleJson" rows="6" spellcheck="false"></textarea>
+        <div class="row">
+          <button id="saveScheduleBtn" class="primary" type="button">Zapisz rozkład</button>
+          <span id="scheduleMsg" class="meta"></span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      update,
+      remove,
+      onValue
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyByGJsDmrByuym_LF_1kD_O6BdNM1wrs60",
+      authDomain: "lokalizacja-tramwaju-sanok.firebaseapp.com",
+      databaseURL: "https://lokalizacja-tramwaju-sanok-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "lokalizacja-tramwaju-sanok",
+      storageBucket: "lokalizacja-tramwaju-sanok.firebasestorage.app",
+      messagingSenderId: "711623472858",
+      appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
+    };
+
+    const DEFAULT_SCHEDULE = {
+      directions: {
+        to_plac: {
+          label: "Plac Niepodległości",
+          line: "T01/",
+          departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
+          stops: [
+            "Północna", "Franciszkańska / Smugowa", "Wojska Polskiego", "Źródłowa",
+            "Park Staromiejski", "Legionów / Gdańska", "Zielona / Kościuszki",
+            "Mickiewicza / Kościuszki", "Ratuszowa / Piotrkowska", "Plac Niepodległości"
+          ]
+        },
+        to_polnocna: {
+          label: "Północna",
+          line: "T02/",
+          departures: ["12:30:00", "13:30:00", "14:30:00", "15:30:00", "16:30:00"],
+          stops: [
+            "Plac Niepodległości", "Ratuszowa / Piotrkowska", "Mickiewicza / Kościuszki",
+            "Zielona / Kościuszki", "Legionów / Gdańska", "Park Staromiejski",
+            "Źródłowa", "Wojska Polskiego", "Franciszkańska / Smugowa", "Północna"
+          ]
+        }
+      }
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    const loginView = document.getElementById("loginView");
+    const adminView = document.getElementById("adminView");
+    const loginMsg = document.getElementById("loginMsg");
+    const logoutTile = document.getElementById("adminLogoutTile");
+    const logoutEmail = document.getElementById("adminLogoutEmail");
+
+    const gpsTile = document.getElementById("gpsTile");
+    const gpsTileTitle = document.getElementById("gpsTileTitle");
+    const gpsTileSub = document.getElementById("gpsTileSub");
+    const gpsReadout = document.getElementById("gpsReadout");
+
+    let watchId = null;
+    let currentDelaySec = 0;
+    let pickMode = true;
+    let stopsCache = {};
+    let unsubTram = null;
+    let unsubStops = null;
+    let unsubSchedule = null;
+
+    // Mapa admina
+    let map = null;
+    let draftMarker = null;
+    const stopMarkers = L.layerGroup();
+
+    if (typeof window.L !== "undefined") {
+      map = L.map("adminMap").setView([49.555, 22.207], 14);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(map);
+      stopMarkers.addTo(map);
+
+      map.on("click", (e) => {
+        if (!pickMode) return;
+        const lat = Number(e.latlng.lat.toFixed(6));
+        const lng = Number(e.latlng.lng.toFixed(6));
+        document.getElementById("stopLatInput").value = lat;
+        document.getElementById("stopLngInput").value = lng;
+        if (!draftMarker) {
+          draftMarker = L.circleMarker([lat, lng], {
+            radius: 9, color: "#fff", weight: 2, fillColor: "#facc15", fillOpacity: 1
+          }).addTo(map);
+        } else {
+          draftMarker.setLatLng([lat, lng]);
+        }
+        document.getElementById("mapStatus").textContent = `Wybrano: ${lat}, ${lng}`;
+      });
+    }
+
+    function stopKeyFromName(name) {
+      return name
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_|_$/g, "") || "stop";
+    }
+
+    function renderStopsList() {
+      const box = document.getElementById("stopsList");
+      box.innerHTML = "";
+      if (map) stopMarkers.clearLayers();
+
+      const entries = Object.entries(stopsCache || {});
+      if (!entries.length) {
+        box.innerHTML = '<div class="meta">Brak zapisanych pinezek przystanków.</div>';
+        return;
+      }
+
+      entries.forEach(([key, s]) => {
+        if (!s || typeof s.lat !== "number" || typeof s.lng !== "number") return;
+
+        if (map) {
+          const m = L.circleMarker([s.lat, s.lng], {
+            radius: 7, color: "#0f172a", weight: 2, fillColor: "#38bdf8", fillOpacity: 0.95
+          }).addTo(stopMarkers);
+          m.bindTooltip(`${s.name} (±${s.toleranceSec ?? 30}s)`);
+          m.on("click", () => fillStopForm(s));
+        }
+
+        const item = document.createElement("div");
+        item.className = "stop-item";
+        item.innerHTML = `
+          <div>
+            <strong>${s.name}</strong>
+            <div class="meta">${s.lat}, ${s.lng} · tol. ±${s.toleranceSec ?? 30} s</div>
+          </div>
+          <div class="row">
+            <button type="button" data-edit="${key}">Edytuj</button>
+            <button type="button" data-del="${key}">Usuń</button>
+          </div>
+        `;
+        item.querySelector("[data-edit]").addEventListener("click", () => {
+          fillStopForm(s);
+          if (map) map.setView([s.lat, s.lng], 16);
+        });
+        item.querySelector("[data-del]").addEventListener("click", async () => {
+          await remove(ref(db, `stops/${key}`));
+          document.getElementById("stopMsg").textContent = `Usunięto: ${s.name}`;
+        });
+        box.appendChild(item);
+      });
+    }
+
+    function fillStopForm(s) {
+      document.getElementById("stopNameInput").value = s.name || "";
+      document.getElementById("stopLatInput").value = s.lat ?? "";
+      document.getElementById("stopLngInput").value = s.lng ?? "";
+      document.getElementById("stopTolInput").value = s.toleranceSec ?? 30;
+    }
+
+    document.getElementById("pickModeBtn").addEventListener("click", (e) => {
+      pickMode = !pickMode;
+      e.currentTarget.textContent = `Tryb pinezki: ${pickMode ? "ON" : "OFF"}`;
+      e.currentTarget.classList.toggle("primary", pickMode);
+    });
+
+    document.getElementById("saveStopBtn").addEventListener("click", async () => {
+      const name = document.getElementById("stopNameInput").value.trim();
+      const lat = Number(document.getElementById("stopLatInput").value);
+      const lng = Number(document.getElementById("stopLngInput").value);
+      const toleranceSec = Number(document.getElementById("stopTolInput").value || 30);
+      const msg = document.getElementById("stopMsg");
+
+      if (!name || Number.isNaN(lat) || Number.isNaN(lng)) {
+        msg.innerHTML = '<span class="err">Podaj nazwę oraz poprawne lat/lng.</span>';
+        return;
+      }
+      const key = stopKeyFromName(name);
+      await set(ref(db, `stops/${key}`), { name, lat, lng, toleranceSec });
+      msg.innerHTML = `<span class="ok-txt">Zapisano pinezkę: ${name}</span>`;
+    });
+
+    document.getElementById("clearStopFormBtn").addEventListener("click", () => {
+      document.getElementById("stopNameInput").value = "";
+      document.getElementById("stopLatInput").value = "";
+      document.getElementById("stopLngInput").value = "";
+      document.getElementById("stopTolInput").value = 30;
+      document.getElementById("stopMsg").textContent = "";
+    });
+
+    async function setDelay(nextSec) {
+      currentDelaySec = nextSec;
+      await update(ref(db, "tram"), { delaySec: nextSec, updatedAt: Date.now() });
+      document.getElementById("delayMsg").textContent = `Bieżąca korekta: ${nextSec >= 0 ? "+" : ""}${nextSec} s`;
+    }
+
+    document.getElementById("delayMinus30").addEventListener("click", () => setDelay(currentDelaySec - 30));
+    document.getElementById("delayZero").addEventListener("click", () => setDelay(0));
+    document.getElementById("delayPlus30").addEventListener("click", () => setDelay(currentDelaySec + 30));
+    document.getElementById("delayPlus60").addEventListener("click", () => setDelay(currentDelaySec + 60));
+
+    document.getElementById("saveScheduleBtn").addEventListener("click", async () => {
+      const msg = document.getElementById("scheduleMsg");
+      try {
+        const parsed = JSON.parse(document.getElementById("scheduleJson").value);
+        await set(ref(db, "schedule"), parsed);
+        msg.innerHTML = '<span class="ok-txt">Zapisano rozkład.</span>';
+      } catch (err) {
+        msg.innerHTML = `<span class="err">Błąd JSON: ${err.message}</span>`;
+      }
+    });
+
+    async function stopTracking() {
+      if (watchId !== null && "geolocation" in navigator) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      gpsTile.classList.remove("active-gps");
+      gpsTileTitle.textContent = "Start GPS";
+      gpsTileSub.textContent = "Udostępniaj lokalizację do Firebase";
+      try {
+        if (auth.currentUser) {
+          await update(ref(db, "tram"), { active: false, updatedAt: Date.now() });
+        }
+      } catch (_) {}
+    }
+
+    function startTracking() {
+      if (!("geolocation" in navigator)) {
+        gpsTileSub.textContent = "Przeglądarka nie obsługuje GPS";
+        return;
+      }
+      gpsTile.classList.add("active-gps");
+      gpsTileTitle.textContent = "Stop GPS";
+      gpsTileSub.textContent = "Nadawanie aktywne...";
+
+      watchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const { latitude: lat, longitude: lng, speed } = pos.coords;
+          await update(ref(db, "tram"), {
+            active: true,
+            lat,
+            lng,
+            speed: typeof speed === "number" ? speed : 0,
+            delaySec: currentDelaySec,
+            updatedAt: Date.now()
+          });
+        },
+        (err) => {
+          gpsTileSub.textContent = "Błąd GPS: " + err.message;
+        },
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+      );
+    }
+
+    gpsTile.addEventListener("click", async () => {
+      if (watchId !== null) await stopTracking();
+      else startTracking();
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      loginMsg.textContent = "Logowanie...";
+      try {
+        await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("emailInput").value.trim(),
+          document.getElementById("passwordInput").value
+        );
+        loginMsg.textContent = "";
+      } catch (err) {
+        loginMsg.textContent = "Błąd logowania: " + err.message;
+      }
+    });
+
+    logoutTile.addEventListener("click", async () => {
+      logoutTile.disabled = true;
+      try {
+        await stopTracking();
+        await signOut(auth);
+      } finally {
+        logoutTile.disabled = false;
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      const logged = Boolean(user);
+      loginView.classList.toggle("hidden", logged);
+      adminView.classList.toggle("hidden", !logged);
+      logoutTile.hidden = !logged;
+      logoutEmail.textContent = logged ? (user.email || "Zakończ sesję") : "Zakończ sesję";
+
+      if (unsubTram) { unsubTram(); unsubTram = null; }
+      if (unsubStops) { unsubStops(); unsubStops = null; }
+      if (unsubSchedule) { unsubSchedule(); unsubSchedule = null; }
+
+      if (!logged) {
+        stopTracking();
+        return;
+      }
+
+      document.getElementById("sessionMeta").textContent = `Zalogowano: ${user.email || user.uid}`;
+      if (map) setTimeout(() => map.invalidateSize(), 150);
+
+      unsubTram = onValue(ref(db, "tram"), (snap) => {
+        const d = snap.val() || {};
+        currentDelaySec = typeof d.delaySec === "number" ? d.delaySec : 0;
+        gpsReadout.textContent =
+          `GPS: ${d.active ? "LIVE" : "OFF"} · korekta: ${currentDelaySec >= 0 ? "+" : ""}${currentDelaySec} s`;
+        document.getElementById("delayMsg").textContent =
+          `Bieżąca korekta: ${currentDelaySec >= 0 ? "+" : ""}${currentDelaySec} s`;
+      });
+
+      unsubStops = onValue(ref(db, "stops"), (snap) => {
+        stopsCache = snap.val() || {};
+        renderStopsList();
+      });
+
+      unsubSchedule = onValue(ref(db, "schedule"), (snap) => {
+        const val = snap.val();
+        const area = document.getElementById("scheduleJson");
+        if (document.activeElement !== area) {
+          area.value = JSON.stringify(val || DEFAULT_SCHEDULE, null, 2);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
