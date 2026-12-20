@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tramwaj Łódź — Widok pasażera</title>
+  <title>Tramwaj Łódź — Lokalizacja na żywo</title>
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -13,149 +13,91 @@
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
-      width: 100%;
-      min-height: 100dvh;
-      background: #090d14;
+      min-height: 100vh;
+      background: #070b12;
       color: #f8fafc;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
+
     .page {
-      min-height: 100dvh;
-      display: grid;
-      grid-template-rows: auto minmax(380px, 56dvh) auto auto;
-      gap: 10px;
-      padding: 12px;
-      max-width: 1240px;
+      max-width: 1360px;
       margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      gap: 12px;
     }
+
     header {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 12px 16px;
-      border-radius: 14px;
-      background: #111827;
-      border: 1px solid #1e293b;
+      align-items: center;
+      gap: 12px;
     }
-    header h1 { margin: 0; font-size: 19px; font-weight: 800; }
-    .sub { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    button {
-      padding: 8px 12px;
-      border-radius: 9px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
-      font-weight: 700;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    button.active {
-      background: #0e7490;
-      border-color: #22d3ee;
-    }
-    .map-wrap {
-      position: relative;
+    header h1 { margin: 0; font-size: 20px; font-weight: 800; }
+    .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    #map {
       width: 100%;
-      height: 100%;
-      min-height: 380px;
+      height: 56vh;
+      min-height: 360px;
       border-radius: 14px;
       overflow: hidden;
-      border: 1px solid #334155;
-      background: #0d1522;
+      border: 1px solid #1e293b;
     }
-    #map {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 1;
-    }
-    .map-notice {
-      position: absolute;
-      left: 12px;
-      bottom: 12px;
-      z-index: 500;
-      padding: 6px 10px;
-      border-radius: 8px;
-      background: rgba(9, 13, 20, 0.9);
-      border: 1px solid #334155;
-      font-size: 12px;
-      color: #fde68a;
-      display: none;
-      pointer-events: none;
-    }
-    .info-bar {
+
+    .status-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(3, 1fr);
       gap: 10px;
     }
-    .info-card {
-      padding: 11px 14px;
+    @media (max-width: 780px) {
+      .status-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: #0d1420;
+      border: 1px solid #1e293b;
       border-radius: 12px;
-      background: #111827;
-      border: 1px solid #1e293b;
+      padding: 12px 14px;
       display: grid;
-      gap: 3px;
+      gap: 4px;
     }
-    .info-card strong { font-size: 15px; }
-    .timetable-card {
-      padding: 14px 16px;
-      border-radius: 14px;
-      background: #111827;
+    .card-label { font-size: 12px; color: #94a3b8; }
+    .card-value { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .schedule-box {
+      background: #0d1420;
       border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 14px;
       display: grid;
       gap: 10px;
     }
-    .timetable-head {
+    .schedule-head {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
     }
-    .timetable-head h2 { margin: 0; font-size: 16px; }
-    .courses-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    .schedule-head h2 { margin: 0; font-size: 16px; font-weight: 800; }
+    .schedule-meta { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+
+    .courses-row {
+      display: flex;
+      flex-wrap: wrap;
       gap: 8px;
     }
     .course-pill {
-      padding: 10px 12px;
+      padding: 8px 12px;
       border-radius: 10px;
-      background: #090d14;
-      border: 1px solid #1e293b;
+      background: #091322;
+      border: 1px solid #0e7490;
       display: grid;
-      gap: 3px;
-      font-size: 13px;
-    }
-    .course-pill.is-current {
-      border-color: #22d3ee;
-      background: #0b2433;
-    }
-    .course-pill .time { font-weight: 800; color: #facc15; }
-    .stops-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .stop-chip {
-      padding: 5px 9px;
-      border-radius: 999px;
-      background: #090d14;
-      border: 1px solid #334155;
+      gap: 2px;
       font-size: 12px;
-      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
     }
-    .stop-chip.is-active {
-      background: #0e7490;
-      border-color: #22d3ee;
-      color: #fff;
-      font-weight: 700;
-    }
-    .mono { font-variant-numeric: tabular-nums; }
+    .course-pill strong { color: #38bdf8; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -163,53 +105,40 @@
     <header>
       <div>
         <h1>Tramwaj Łódź — Lokalizacja na żywo</h1>
-        <div id="clockLine" class="sub">--:--:-- · Oczekiwanie na sygnał GPS...</div>
-      </div>
-      <div class="controls">
-        <button id="followBtn" class="active" type="button">Śledź pinezkę: ON</button>
-        <button id="fitLodzBtn" type="button">Cała Łódź</button>
-        <button id="toggleStopsBtn" class="active" type="button">Przystanki admina: ON</button>
+        <div id="headerSub" class="sub">--:--:-- · Brak aktywnego GPS</div>
       </div>
     </header>
 
-    <div class="map-wrap">
-      <div id="map"></div>
-      <div id="mapNotice" class="map-notice"></div>
-    </div>
+    <div id="map"></div>
 
-    <section class="info-bar">
-      <div class="info-card">
-        <span class="sub">Bieżący kurs</span>
-        <strong id="routeInfo">Brak aktywnego rozkładu</strong>
+    <section class="status-grid">
+      <div class="card">
+        <div class="card-label">Bieżący kurs</div>
+        <div id="currentCourseVal" class="card-value">BRAK KURSU</div>
       </div>
-      <div class="info-card">
-        <span class="sub">Najbliższy / aktualny przystanek</span>
-        <strong id="stopInfo">—</strong>
+      <div class="card">
+        <div class="card-label">Najbliższy / aktualny przystanek</div>
+        <div id="currentStopVal" class="card-value">—</div>
       </div>
-      <div class="info-card">
-        <span class="sub">Status i odchyłka</span>
-        <strong id="statusInfo" class="mono">OFF · 00:00</strong>
+      <div class="card">
+        <div class="card-label">Status i odchyłka</div>
+        <div id="statusDelayVal" class="card-value">OFF · 00:00 · BRAK KURSU</div>
       </div>
     </section>
 
-    <section class="timetable-card">
-      <div class="timetable-head">
+    <section class="schedule-box">
+      <div class="schedule-head">
         <h2>Rozkład jazdy</h2>
-        <span id="timetableMeta" class="sub">Brak kursów w węźle schedule</span>
+        <div id="scheduleSummary" class="schedule-meta">Brak aktywnego kursu</div>
       </div>
-      <div id="coursesGrid" class="courses-grid"></div>
-      <div id="stopsStrip" class="stops-strip"></div>
+      <div id="coursesRow" class="courses-row"></div>
     </section>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import {
-      getDatabase,
-      ref,
-      onValue
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyByGJsDmrByuym_LF_1kD_O6BdNM1wrs60",
@@ -221,130 +150,52 @@
       appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
     };
 
+    const LODZ_BOUNDS = [[51.65, 19.25], [51.86, 19.68]];
     const LODZ_CENTER = [51.7592, 19.456];
-    const LODZ_SW = [51.65, 19.25];
-    const LODZ_NE = [51.86, 19.68];
-    const TRAM_ZOOM = 16;
-
     const STOP_STEP_SEC = 30;
     const DWELL_STEP_SEC = 30;
-    const TOLERANCE_SEC = 30;
 
-    const EMPTY_SCHEDULE = { directions: {} };
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
 
-    const mapNotice = document.getElementById("mapNotice");
-    function showMapNotice(text) {
-      mapNotice.textContent = text;
-      mapNotice.style.display = text ? "block" : "none";
-    }
+    const map = L.map("map", {
+      center: LODZ_CENTER,
+      zoom: 12,
+      minZoom: 11,
+      maxBounds: LODZ_BOUNDS,
+      maxBoundsViscosity: 1.0
+    });
 
-    let map = null;
-    let lodzBounds = null;
-    let stopsLayer = null;
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
     let tramMarker = null;
-
-    const tramIcon = typeof window.L !== "undefined" ? L.divIcon({
-      className: "",
-      html: `<div style="
-        width:22px;height:22px;border-radius:50%;
-        background:#facc15;border:3px solid #0f172a;
-        box-shadow:0 0 0 5px rgba(250,204,21,0.35);
-      "></div>`,
-      iconSize: [22, 22],
-      iconAnchor: [11, 11]
-    }) : null;
-
-    function initMap() {
-      if (typeof window.L === "undefined") {
-        showMapNotice("Nie udało się załadować Leaflet — sprawdź połączenie z CDN.");
-        return;
-      }
-      try {
-        lodzBounds = L.latLngBounds(LODZ_SW, LODZ_NE);
-        map = L.map("map", {
-          center: LODZ_CENTER,
-          zoom: 13,
-          minZoom: 12,
-          maxZoom: 19,
-          maxBounds: lodzBounds,
-          maxBoundsViscosity: 1.0
-        });
-
-        const tileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: "&copy; OpenStreetMap"
-        });
-        let tileErrors = 0;
-        tileLayer.on("tileerror", () => {
-          tileErrors += 1;
-          if (tileErrors >= 3) {
-            showMapNotice("Kafelki OSM nie ładują się — aktywne granice Łodzi i pinezki.");
-          }
-        });
-        tileLayer.on("tileload", () => {
-          if (tileErrors > 0) showMapNotice("");
-        });
-        tileLayer.addTo(map);
-
-        L.rectangle(lodzBounds, {
-          color: "#38bdf8",
-          weight: 1.5,
-          dashArray: "6 6",
-          fill: false,
-          interactive: false
-        }).addTo(map);
-
-        stopsLayer = L.layerGroup().addTo(map);
-        syncMapSize(true);
-      } catch (err) {
-        console.error("Map init error:", err);
-        showMapNotice("Błąd inicjalizacji mapy.");
-      }
-    }
-
-    let followTram = true;
-    let showStops = true;
-    let hasCenteredOnTram = false;
-    let stopsCache = {};
-    let scheduleCache = EMPTY_SCHEDULE;
-    let tramState = {
-      active: false,
-      lat: null,
-      lng: null,
-      delaySec: 0,
-      activeDirectionKey: null,
-      passengerLine: null,
-      directionLabel: null
-    };
-
-    function syncMapSize(fitIfIdle = false) {
-      if (!map) return;
-      map.invalidateSize({ animate: false });
-      if (fitIfIdle && !tramMarker && lodzBounds) {
-        map.fitBounds(lodzBounds, { padding: [12, 12], animate: false });
-      }
-    }
+    let routeLine = null;
+    let stopMarkers = [];
+    let latestTram = {};
+    let directionsMap = {};
+    let stopsMap = {};
 
     function isInLodz(lat, lng) {
-      return (
-        typeof lat === "number" &&
-        typeof lng === "number" &&
-        Number.isFinite(lat) &&
-        Number.isFinite(lng) &&
-        lat >= LODZ_SW[0] && lat <= LODZ_NE[0] &&
-        lng >= LODZ_SW[1] && lng <= LODZ_NE[1]
-      );
+      return typeof lat === "number" && typeof lng === "number" &&
+        Number.isFinite(lat) && Number.isFinite(lng) &&
+        lat >= LODZ_BOUNDS[0][0] && lat <= LODZ_BOUNDS[1][0] &&
+        lng >= LODZ_BOUNDS[0][1] && lng <= LODZ_BOUNDS[1][1];
     }
 
-    function distanceMeters(lat1, lng1, lat2, lng2) {
-      const R = 6371000;
-      const toRad = (d) => (d * Math.PI) / 180;
-      const dLat = toRad(lat2 - lat1);
-      const dLng = toRad(lng2 - lng1);
-      const a =
-        Math.sin(dLat / 2) ** 2 +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    function resolvePassengerLine(d) {
+      const pax = String(d?.passengerLine || "").trim();
+      if (pax) return pax;
+      const code = String(d?.lineCode || d?.line || "").trim();
+      return code === "1" ? "0/1" : code;
+    }
+
+    function isCourseLoggedIn(d = {}) {
+      if (d.courseActive === false) return false;
+      const hasDirection = Boolean(String(d.activeDirectionKey || "").trim());
+      const hasLine = Boolean(String(d.lineCode || d.passengerLine || d.line || "").trim());
+      return d.active === true || hasDirection || hasLine;
     }
 
     function toSec(hms) {
@@ -361,314 +212,159 @@
       ].join(":");
     }
 
-    function fmtSignedMMSS(sec) {
-      const sign = sec > 0 ? "+" : sec < 0 ? "-" : "";
+    function formatSignedMmSs(sec) {
+      const sign = sec < 0 ? "-" : "+";
       const abs = Math.abs(Math.round(sec));
-      return `${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+      const m = String(Math.floor(abs / 60)).padStart(2, "0");
+      const s = String(abs % 60).padStart(2, "0");
+      return `${sign}${m}:${s}`;
     }
 
-    function resolvePassengerLine(dir, fallbackCode = "") {
-      const explicit = String(dir?.passengerLine || "").trim();
-      if (explicit) return explicit;
-      const code = String(dir?.line || fallbackCode || "").trim();
-      return code === "1" ? "0/1" : code;
-    }
-
-    function renderStops() {
-      if (!stopsLayer) return;
-      stopsLayer.clearLayers();
-      if (!showStops) return;
-      Object.values(stopsCache || {}).forEach((s) => {
-        if (!s || !isInLodz(s.lat, s.lng)) return;
-        const m = L.circleMarker([s.lat, s.lng], {
-          radius: 6,
-          color: "#0f172a",
-          weight: 2,
-          fillColor: "#38bdf8",
-          fillOpacity: 0.9
-        }).addTo(stopsLayer);
-        m.bindTooltip(`${s.name} (±${s.toleranceSec ?? TOLERANCE_SEC}s)`);
-      });
-    }
-
-    function focusTram(lat, lng, force = false) {
-      if (!map || !isInLodz(lat, lng)) return;
-      const clamped = L.latLng(
-        Math.min(Math.max(lat, LODZ_SW[0]), LODZ_NE[0]),
-        Math.min(Math.max(lng, LODZ_SW[1]), LODZ_NE[1])
-      );
-
-      if (!tramMarker) {
-        tramMarker = L.marker(clamped, { icon: tramIcon || undefined, zIndexOffset: 1000 }).addTo(map);
-        tramMarker.bindTooltip("Tramwaj (GPS)");
-      } else {
-        tramMarker.setLatLng(clamped);
-      }
-
-      map.invalidateSize({ animate: false });
-
-      if (force || (followTram && !hasCenteredOnTram)) {
-        map.setView(clamped, Math.max(map.getZoom(), TRAM_ZOOM), { animate: true });
-        hasCenteredOnTram = true;
-      } else if (followTram) {
-        map.panTo(clamped, { animate: true });
-      }
-    }
-
-    function removeTramMarker() {
-      if (tramMarker && map) {
-        map.removeLayer(tramMarker);
-      }
-      tramMarker = null;
-      hasCenteredOnTram = false;
-    }
-
-    function findNearestStopByCoords(lat, lng) {
-      if (!isInLodz(lat, lng)) return null;
-      let best = null;
-      Object.values(stopsCache || {}).forEach((s) => {
-        if (!s || !isInLodz(s.lat, s.lng)) return;
-        const d = distanceMeters(lat, lng, s.lat, s.lng);
-        if (!best || d < best.dist) {
-          best = { name: s.name, dist: d, tol: s.toleranceSec ?? TOLERANCE_SEC };
+    function findStopCoords(name) {
+      const target = String(name || "").trim().toLowerCase();
+      for (const s of Object.values(stopsMap || {})) {
+        if (s && isInLodz(s.lat, s.lng) && String(s.name || "").trim().toLowerCase() === target) {
+          return [s.lat, s.lng];
         }
-      });
-      return best;
+      }
+      return null;
     }
 
-    function buildCoursesList() {
-      const dirsObj = scheduleCache?.directions && typeof scheduleCache.directions === "object"
-        ? scheduleCache.directions
-        : scheduleCache;
-      const list = [];
-      Object.entries(dirsObj || {}).forEach(([key, dir]) => {
-        if (!dir || typeof dir !== "object") return;
-        const deps = Array.isArray(dir.departures)
-          ? dir.departures.filter(Boolean)
-          : dir.departures ? Object.values(dir.departures).filter(Boolean) : [];
-        const stops = Array.isArray(dir.stops)
-          ? dir.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
-          : [];
-        const lineCode = String(dir.line || "").trim();
-        const passengerLine = resolvePassengerLine(dir, lineCode);
-
-        deps.forEach((start) => {
-          const startSec = toSec(start);
-          const stopTimes = stops.map((name, idx) => {
-            const dep = startSec + idx * (STOP_STEP_SEC + DWELL_STEP_SEC) + DWELL_STEP_SEC;
-            return { name, dep };
-          });
-          const endSec = stopTimes.length ? stopTimes[stopTimes.length - 1].dep : startSec + 60;
-          list.push({
-            key,
-            line: lineCode,
-            passengerLine,
-            label: dir.label || key,
-            startSec,
-            endSec,
-            stops: stopTimes
-          });
-        });
-      });
-      return list.sort((a, b) => a.startSec - b.startSec);
+    function clearGeometry() {
+      stopMarkers.forEach((m) => map.removeLayer(m));
+      stopMarkers = [];
+      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      if (tramMarker) { map.removeLayer(tramMarker); tramMarker = null; }
     }
 
-    function renderTimetableAndStatus() {
+    function drawGeometry(stops) {
+      stopMarkers.forEach((m) => map.removeLayer(m));
+      stopMarkers = [];
+      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+
+      const pts = [];
+      stops.forEach((name, i) => {
+        const c = findStopCoords(name);
+        if (!c) return;
+        pts.push(c);
+        const m = L.circleMarker(c, {
+          radius: 5,
+          color: "#94a3b8",
+          fillColor: "#0f172a",
+          fillOpacity: 1,
+          weight: 2
+        }).addTo(map).bindTooltip(`${i + 1}. ${name}`);
+        stopMarkers.push(m);
+      });
+      if (pts.length >= 2) {
+        routeLine = L.polyline(pts, { color: "#22d3ee", weight: 3, opacity: 0.7 }).addTo(map);
+      }
+    }
+
+    function renderLoggedOutCourse(nowSec) {
+      clearGeometry();
+      document.getElementById("headerSub").textContent = `${fromSec(nowSec)} · Brak aktywnego GPS`;
+      document.getElementById("currentCourseVal").textContent = "BRAK KURSU";
+      document.getElementById("currentStopVal").textContent = "—";
+      document.getElementById("statusDelayVal").textContent = "OFF · 00:00 · BRAK KURSU";
+      document.getElementById("scheduleSummary").textContent = "Brak aktywnego kursu";
+      document.getElementById("coursesRow").innerHTML = "";
+    }
+
+    function render() {
       const now = new Date();
       const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-      const delay = typeof tramState.delaySec === "number" ? tramState.delaySec : 0;
+      const d = latestTram || {};
 
-      document.getElementById("clockLine").textContent =
-        `${fromSec(nowSec)} · ${tramState.active ? "Sygnał GPS aktywny" : "Brak aktywnego GPS"}`;
-
-      const courses = buildCoursesList();
-      const activeDir = tramState.activeDirectionKey
-        ? scheduleCache?.directions?.[tramState.activeDirectionKey]
-        : null;
-
-      const currentCourse =
-        (tramState.activeDirectionKey
-          ? courses.find((c) => c.key === tramState.activeDirectionKey && nowSec >= c.startSec && nowSec <= c.endSec) ||
-            courses.find((c) => c.key === tramState.activeDirectionKey)
-          : null) ||
-        courses.find((c) => nowSec >= c.startSec && nowSec <= c.endSec) ||
-        courses.find((c) => nowSec < c.startSec) ||
-        null;
-
-      const coursesGrid = document.getElementById("coursesGrid");
-      const stopsStrip = document.getElementById("stopsStrip");
-      const timetableMeta = document.getElementById("timetableMeta");
-
-      const nearestPin = tramState.active && isInLodz(tramState.lat, tramState.lng)
-        ? findNearestStopByCoords(tramState.lat, tramState.lng)
-        : null;
-
-      const paxLine =
-        String(tramState.passengerLine || "").trim() ||
-        resolvePassengerLine(activeDir, currentCourse?.line || "");
-      const paxLabel =
-        String(tramState.directionLabel || "").trim() ||
-        currentCourse?.label ||
-        "";
-
-      if (!courses.length) {
-        document.getElementById("routeInfo").textContent =
-          [paxLine, paxLabel].filter(Boolean).join(" · ") || "Brak aktywnego rozkładu";
-        document.getElementById("stopInfo").textContent =
-          nearestPin && nearestPin.dist <= 180
-            ? `${nearestPin.name} (${Math.round(nearestPin.dist)} m)`
-            : "—";
-        timetableMeta.textContent = "Dodaj kursy w rozklad.html (schedule)";
-        coursesGrid.innerHTML = '<div class="sub">Brak zdefiniowanych kursów.</div>';
-        stopsStrip.innerHTML = "";
-      } else if (!currentCourse) {
-        document.getElementById("routeInfo").textContent =
-          [paxLine, paxLabel].filter(Boolean).join(" · ") || "Koniec dzisiejszych kursów";
-        document.getElementById("stopInfo").textContent =
-          nearestPin && nearestPin.dist <= 180
-            ? `${nearestPin.name} (${Math.round(nearestPin.dist)} m)`
-            : "—";
-        timetableMeta.textContent = `Kursów w rozkładzie: ${courses.length}`;
-        coursesGrid.innerHTML = courses.map((c) => `
-          <div class="course-pill">
-            <span class="time mono">${fromSec(c.startSec)} → ${fromSec(c.endSec)}</span>
-            <span>${[c.passengerLine || c.line, c.label].filter(Boolean).join(" ")}</span>
-          </div>
-        `).join("");
-        stopsStrip.innerHTML = "";
-      } else {
-        document.getElementById("routeInfo").textContent =
-          [paxLine || currentCourse.passengerLine || currentCourse.line, paxLabel || currentCourse.label]
-            .filter(Boolean).join(" · ") || "Kurs";
-
-        let stopIdx = currentCourse.stops.findIndex((s) => nowSec <= s.dep + delay);
-        if (stopIdx === -1) stopIdx = Math.max(0, currentCourse.stops.length - 1);
-
-        let activeStopName = currentCourse.stops[stopIdx]?.name || "—";
-        let stopLabel = currentCourse.stops.length
-          ? `${stopIdx + 1}/${currentCourse.stops.length} · ${activeStopName}`
-          : "—";
-
-        if (nearestPin && nearestPin.dist <= 180) {
-          const matchedIdx = currentCourse.stops.findIndex(
-            (s) => s.name.toLowerCase() === nearestPin.name.toLowerCase()
-          );
-          if (matchedIdx !== -1) stopIdx = matchedIdx;
-          activeStopName = nearestPin.name;
-          stopLabel = `${nearestPin.name} (${Math.round(nearestPin.dist)} m)`;
-        }
-
-        document.getElementById("stopInfo").textContent = stopLabel;
-        const depTime = currentCourse.stops[stopIdx]?.dep ?? currentCourse.startSec;
-        timetableMeta.textContent =
-          `Kurs ${fromSec(currentCourse.startSec)}–${fromSec(currentCourse.endSec)} · odjazd przystanku: ${fromSec(depTime + delay)}`;
-
-        coursesGrid.innerHTML = courses.map((c) => {
-          const isCur = c === currentCourse;
-          return `
-            <div class="course-pill ${isCur ? "is-current" : ""}">
-              <span class="time mono">${fromSec(c.startSec)} → ${fromSec(c.endSec)}</span>
-              <span>${[c.passengerLine || c.line, c.label].filter(Boolean).join(" ")}</span>
-            </div>
-          `;
-        }).join("");
-
-        stopsStrip.innerHTML = currentCourse.stops.map((s, idx) => {
-          const isAct = idx === stopIdx || s.name.toLowerCase() === activeStopName.toLowerCase();
-          return `
-            <span class="stop-chip ${isAct ? "is-active" : ""}">
-              ${idx + 1}. ${s.name} <span class="mono">(${fromSec(s.dep + delay).slice(0, 5)})</span>
-            </span>
-          `;
-        }).join("");
+      if (!isCourseLoggedIn(d)) {
+        renderLoggedOutCourse(nowSec);
+        return;
       }
 
-      const stateTxt =
-        delay > TOLERANCE_SEC ? "OPÓŹNIONY" :
-        delay < -TOLERANCE_SEC ? "PRZED CZASEM" : "PLANOWY";
-      document.getElementById("statusInfo").textContent =
-        `${tramState.active ? "LIVE" : "OFF"} · ${fmtSignedMMSS(delay)} · ${stateTxt}`;
-    }
+      const delaySec = typeof d.delaySec === "number" ? d.delaySec : 0;
+      const paxLine = resolvePassengerLine(d) || "—";
+      const activeKey = d.activeDirectionKey;
+      const activeDir = activeKey && directionsMap[activeKey] ? directionsMap[activeKey] : null;
+      const dirLabel = String(d.directionLabel || activeDir?.label || "—").trim();
 
-    const followBtn = document.getElementById("followBtn");
-    followBtn.addEventListener("click", () => {
-      followTram = !followTram;
-      followBtn.textContent = `Śledź pinezkę: ${followTram ? "ON" : "OFF"}`;
-      followBtn.classList.toggle("active", followTram);
-      if (followTram && tramMarker) {
-        const ll = tramMarker.getLatLng();
-        focusTram(ll.lat, ll.lng, true);
-      }
-    });
+      const gpsActive = isInLodz(d.lat, d.lng) && d.active !== false;
+      document.getElementById("headerSub").textContent =
+        `${fromSec(nowSec)} · ${gpsActive ? "GPS aktywny" : "Brak aktywnego GPS"}`;
 
-    document.getElementById("fitLodzBtn").addEventListener("click", () => {
-      followTram = false;
-      followBtn.textContent = "Śledź pinezkę: OFF";
-      followBtn.classList.remove("active");
-      syncMapSize(true);
-    });
-
-    const toggleStopsBtn = document.getElementById("toggleStopsBtn");
-    toggleStopsBtn.addEventListener("click", () => {
-      showStops = !showStops;
-      toggleStopsBtn.textContent = `Przystanki admina: ${showStops ? "ON" : "OFF"}`;
-      toggleStopsBtn.classList.toggle("active", showStops);
-      renderStops();
-    });
-
-    initMap();
-    renderTimetableAndStatus();
-    setInterval(renderTimetableAndStatus, 1000);
-
-    window.addEventListener("resize", () => syncMapSize(false));
-    window.addEventListener("load", () => {
-      syncMapSize(true);
-      setTimeout(() => syncMapSize(true), 250);
-    });
-    if (typeof ResizeObserver !== "undefined") {
-      const ro = new ResizeObserver(() => syncMapSize(false));
-      ro.observe(document.getElementById("map"));
-    }
-
-    try {
-      const app = initializeApp(firebaseConfig);
-      const db = getDatabase(app);
-
-      onValue(ref(db, "tram"), (snap) => {
-        const d = snap.val() || {};
-        tramState = {
-          active: Boolean(d.active),
-          lat: typeof d.lat === "number" ? d.lat : null,
-          lng: typeof d.lng === "number" ? d.lng : null,
-          delaySec: typeof d.delaySec === "number" ? d.delaySec : 0,
-          activeDirectionKey: d.activeDirectionKey || null,
-          passengerLine: d.passengerLine || null,
-          directionLabel: d.directionLabel || null
-        };
-        if (d.active && isInLodz(d.lat, d.lng)) {
-          focusTram(d.lat, d.lng, !hasCenteredOnTram);
+      if (gpsActive) {
+        if (!tramMarker) {
+          tramMarker = L.circleMarker([d.lat, d.lng], {
+            radius: 10,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: "#06b6d4",
+            fillOpacity: 0.95
+          }).addTo(map);
         } else {
-          removeTramMarker();
-          syncMapSize(true);
+          tramMarker.setLatLng([d.lat, d.lng]);
         }
-        renderTimetableAndStatus();
-      });
+        tramMarker.bindPopup(`<strong>Linia ${paxLine}</strong> · ${dirLabel}`);
+      } else if (tramMarker) {
+        map.removeLayer(tramMarker);
+        tramMarker = null;
+      }
 
-      onValue(ref(db, "stops"), (snap) => {
-        stopsCache = snap.val() || {};
-        renderStops();
-        renderTimetableAndStatus();
-      });
+      document.getElementById("currentCourseVal").textContent = `${paxLine} · ${dirLabel}`;
 
-      onValue(ref(db, "schedule"), (snap) => {
-        const val = snap.val();
-        scheduleCache = val && typeof val === "object" ? val : EMPTY_SCHEDULE;
-        renderTimetableAndStatus();
-      });
-    } catch (err) {
-      console.error("Firebase error:", err);
-      showMapNotice("Błąd połączenia z bazą Firebase.");
+      const stateTag = delaySec > 5 ? "OPÓŹNIONY" : (delaySec < -5 ? "PRZYSPIESZONY" : "PLANOWY");
+      document.getElementById("statusDelayVal").textContent =
+        `${gpsActive ? "LIVE" : "OFF"} · ${formatSignedMmSs(delaySec)} · ${stateTag}`;
+
+      const stops = Array.isArray(activeDir?.stops)
+        ? activeDir.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
+        : [];
+      drawGeometry(stops);
+
+      const deps = Array.isArray(activeDir?.departures) ? [...activeDir.departures].filter(Boolean).sort() : [];
+      const startSec = deps.length ? toSec(deps[0]) : 0;
+      const stopTimes = stops.map((name, idx) => ({
+        name,
+        schedSec: startSec + idx * (STOP_STEP_SEC + DWELL_STEP_SEC) + DWELL_STEP_SEC
+      }));
+
+      let curIdx = stopTimes.findIndex((s) => nowSec <= s.schedSec + delaySec);
+      if (curIdx === -1 && stopTimes.length) curIdx = stopTimes.length - 1;
+
+      const curStop = stopTimes[curIdx];
+      document.getElementById("currentStopVal").textContent = curStop
+        ? `${curIdx + 1}/${stopTimes.length} · ${curStop.name}`
+        : "—";
+
+      const endSec = stopTimes.length ? stopTimes[stopTimes.length - 1].schedSec : startSec;
+      const nextDepSec = curStop ? curStop.schedSec + delaySec : startSec;
+      document.getElementById("scheduleSummary").textContent =
+        `Kurs ${fromSec(startSec)}–${fromSec(endSec)} · odjazd przystanku: ${fromSec(nextDepSec)}`;
+
+      if (!activeDir) {
+        document.getElementById("coursesRow").innerHTML = "";
+        return;
+      }
+
+      const line = resolvePassengerLine(activeDir) || activeDir.line || "—";
+      const lbl = activeDir.label || activeKey;
+      const pills = deps.length
+        ? deps.map((t) => {
+            const s = toSec(t);
+            return `<div class="course-pill"><strong>${fromSec(s)} → ${fromSec(s + Math.max(60, stops.length * 60))}</strong><span>${line} ${lbl}</span></div>`;
+          })
+        : [`<div class="course-pill"><strong>${line} ${lbl}</strong><span>${activeKey}</span></div>`];
+      document.getElementById("coursesRow").innerHTML = pills.join("");
     }
+
+    onValue(ref(db, "tram"), (snap) => { latestTram = snap.val() || {}; render(); });
+    onValue(ref(db, "schedule"), (snap) => {
+      const val = snap.val() || {};
+      directionsMap = val.directions && typeof val.directions === "object" ? val.directions : {};
+      render();
+    });
+    onValue(ref(db, "stops"), (snap) => { stopsMap = snap.val() || {}; render(); });
+
+    setInterval(render, 1000);
   </script>
 </body>
 </html>
