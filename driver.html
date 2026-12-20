@@ -31,6 +31,7 @@
     button.primary { background: #2563eb; border-color: #60a5fa; }
     button.ok { background: #15803d; border-color: #4ade80; }
     button.warn { background: #9a3412; border-color: #fb923c; }
+    button.danger { background: #2b0d12; border-color: #991b1b; color: #fecaca; }
     .err { color: #fca5a5; font-size: 13px; min-height: 18px; }
 
     #consoleView { display: none; max-width: 820px; margin: 0 auto; padding: 16px; gap: 12px; }
@@ -109,6 +110,7 @@
       </label>
       <button id="gpsStartBtn" class="ok" type="button">Start GPS</button>
       <button id="gpsStopBtn" type="button">Stop GPS</button>
+      <button id="logoutCourseBtn" class="danger" type="button">Wyloguj kurs</button>
       <button data-delay="-30" type="button">-30 s</button>
       <button data-delay="0" type="button">0 s</button>
       <button data-delay="30" class="warn" type="button">+30 s</button>
@@ -158,6 +160,7 @@
     let stopsMap = {};
     let courses = [];
     let currentCourseIndex = -1;
+    let courseLoggedOut = false;
     let manualLock = false;
     let pendingNextIndex = null;
     let dismissedNextIndex = null;
@@ -238,23 +241,49 @@
       return list.sort((a, b) => a.startSec - b.startSec);
     }
 
+    function findLineZeroIndex() {
+      if (!courses.length) return -1;
+      const exactIdx = courses.findIndex((c) => {
+        const line = String(c.lineCode || "").trim();
+        const pax = String(c.passengerLine || "").trim();
+        return line === "0" || pax === "0" || pax.startsWith("0/");
+      });
+      return exactIdx !== -1 ? exactIdx : 0;
+    }
+
     function rebuildCourseSelect() {
-      courseSelect.innerHTML = courses.length
-        ? courses.map((c, idx) => {
-            const title = `Linia ${c.lineCode || "—"} · Kierunek ${c.label} (${c.depStr.slice(0, 5)} → mapa ${c.passengerLine || "—"})`;
-            return `<option value="${idx}">${title}</option>`;
-          }).join("")
-        : '<option value="">Brak kursów w rozkładzie</option>';
+      if (!courses.length) {
+        courseSelect.innerHTML = '<option value="">Linia 0 (brak kursów w rozkładzie)</option>';
+        return;
+      }
+      courseSelect.innerHTML = courses.map((c, idx) => {
+        const title = `Linia ${c.lineCode || "—"} · Kierunek ${c.label} (${c.depStr.slice(0, 5)} → mapa ${c.passengerLine || "—"})`;
+        return `<option value="${idx}">${title}</option>`;
+      }).join("");
       if (currentCourseIndex >= 0 && currentCourseIndex < courses.length) {
         courseSelect.value = String(currentCourseIndex);
       }
     }
 
+    function selectLineZeroCourse() {
+      if (!courses.length) {
+        currentCourseIndex = -1;
+        rebuildCourseSelect();
+        return;
+      }
+      const idx = findLineZeroIndex();
+      currentCourseIndex = idx;
+      manualLock = true;
+      rebuildCourseSelect();
+      courseSelect.value = String(idx);
+    }
+
     function publishActiveCourseToTram(course, force = false) {
-      if (!auth.currentUser || !course) return;
+      if (!auth.currentUser || !course || courseLoggedOut) return;
       if (!force && lastPublishedCourseId === course.id) return;
       lastPublishedCourseId = course.id;
       update(ref(db, "tram"), {
+        courseActive: true,
         activeDirectionKey: course.directionKey,
         lineCode: course.lineCode,
         directionLabel: course.label,
@@ -288,6 +317,12 @@
     function syncCoursesAndPrompt(nowSec) {
       if (!courses.length) {
         currentCourseIndex = -1;
+        pendingNextIndex = null;
+        coursePrompt.classList.remove("visible");
+        return null;
+      }
+
+      if (courseLoggedOut) {
         pendingNextIndex = null;
         coursePrompt.classList.remove("visible");
         return null;
@@ -367,6 +402,7 @@
     courseSelect.addEventListener("change", () => {
       const idx = Number(courseSelect.value);
       if (!Number.isNaN(idx) && courses[idx]) {
+        courseLoggedOut = false;
         currentCourseIndex = idx;
         manualLock = true;
         dismissedNextIndex = null;
@@ -379,6 +415,7 @@
 
     document.getElementById("confirmNextBtn").addEventListener("click", () => {
       if (pendingNextIndex !== null) {
+        courseLoggedOut = false;
         currentCourseIndex = pendingNextIndex;
         manualLock = false;
         pendingNextIndex = null;
@@ -408,9 +445,39 @@
       }
     }
 
+    async function logoutCourse() {
+      stopGps();
+      courseLoggedOut = true;
+      pendingNextIndex = null;
+      dismissedNextIndex = null;
+      lastPublishedCourseId = "";
+      coursePrompt.classList.remove("visible");
+
+      if (auth.currentUser) {
+        await update(ref(db, "tram"), {
+          active: false,
+          courseActive: false,
+          lat: null,
+          lng: null,
+          speed: null,
+          activeDirectionKey: null,
+          lineCode: null,
+          directionLabel: null,
+          passengerLine: null,
+          updatedAt: Date.now()
+        }).catch(() => {});
+      }
+
+      selectLineZeroCourse();
+      renderLcd();
+    }
+
+    document.getElementById("logoutCourseBtn").addEventListener("click", logoutCourse);
+
     document.getElementById("gpsStartBtn").addEventListener("click", () => {
       if (!("geolocation" in navigator)) return;
       stopGps();
+      courseLoggedOut = false;
       document.getElementById("lcdGps").textContent = "GPS: INIT...";
       const activeCourse = courses[currentCourseIndex];
       publishActiveCourseToTram(activeCourse, true);
@@ -423,6 +490,7 @@
           document.getElementById("lcdGps").textContent = "GPS: LIVE";
           update(ref(db, "tram"), {
             active: true,
+            courseActive: true,
             lat,
             lng,
             speed: typeof speed === "number" ? speed : 0,
@@ -468,7 +536,7 @@
     });
 
     document.getElementById("logoutBtn").addEventListener("click", async () => {
-      stopGps();
+      await logoutCourse();
       await signOut(auth);
     });
 
@@ -494,14 +562,20 @@
 
       unsubs.push(
         onValue(ref(db, "schedule"), (snap) => {
-          const prevKey = courses[currentCourseIndex]?.directionKey || "";
+          const prevKey = currentCourseIndex >= 0 ? (courses[currentCourseIndex]?.directionKey || "") : "";
           courses = buildCourses(snap.val() || {});
-          const matchedIdx = prevKey ? courses.findIndex((c) => c.directionKey === prevKey) : -1;
-          currentCourseIndex = matchedIdx !== -1 ? matchedIdx : -1;
-          manualLock = matchedIdx !== -1;
+          if (courseLoggedOut) {
+            selectLineZeroCourse();
+          } else if (prevKey) {
+            const matchedIdx = courses.findIndex((c) => c.directionKey === prevKey);
+            currentCourseIndex = matchedIdx !== -1 ? matchedIdx : findLineZeroIndex();
+            rebuildCourseSelect();
+          } else {
+            currentCourseIndex = findLineZeroIndex();
+            rebuildCourseSelect();
+          }
           dismissedNextIndex = null;
           lastPublishedCourseId = "";
-          rebuildCourseSelect();
           renderLcd();
         }),
         onValue(ref(db, "stops"), (snap) => {
@@ -514,9 +588,16 @@
             delaySec = d.delaySec;
             document.getElementById("delayLabel").textContent = `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
           }
+          if (d.courseActive === false) {
+            courseLoggedOut = true;
+            selectLineZeroCourse();
+          }
           if (isInLodz(d.lat, d.lng)) {
             tramPos = { active: Boolean(d.active), lat: d.lat, lng: d.lng };
             document.getElementById("lcdGps").textContent = d.active ? "GPS: LIVE" : "GPS: OFF";
+          } else {
+            tramPos = null;
+            document.getElementById("lcdGps").textContent = "GPS: OFF";
           }
           renderLcd();
         })
