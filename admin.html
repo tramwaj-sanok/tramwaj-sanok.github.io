@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel admina — Tramwaj Sanok</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #111317;
+      color: #f3f5f8;
+      padding: 20px;
+    }
+    .box {
+      max-width: 520px;
+      margin: 0 auto;
+      background: #1a1e26;
+      border: 1px solid #2b3240;
+      border-radius: 12px;
+      padding: 20px;
+      display: grid;
+      gap: 12px;
+    }
+    h1 { margin: 0; font-size: 20px; }
+    label { font-size: 13px; color: #cbd5e1; display: grid; gap: 6px; }
+    input, button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      font-size: 15px;
+    }
+    input { background: #0f172a; color: #fff; }
+    button { cursor: pointer; font-weight: 700; border: none; }
+    .btn-login { background: #2563eb; color: #fff; }
+    .btn-start { background: #16a34a; color: #fff; }
+    .btn-stop { background: #dc2626; color: #fff; }
+    .hidden { display: none; }
+    .log { font-size: 13px; color: #94a3b8; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Nadajnik GPS — Admin</h1>
+
+    <div id="authBox">
+      <label>E-mail admina <input id="email" type="email" autocomplete="username" /></label>
+      <label>Hasło <input id="password" type="password" autocomplete="current-password" /></label>
+      <button id="loginBtn" class="btn-login">Zaloguj</button>
+    </div>
+
+    <div id="controlBox" class="hidden">
+      <label>
+        Komunikat dla pasażerów
+        <input id="message" type="text" value="Linia turystyczna — w trasie" />
+      </label>
+      <button id="startBtn" class="btn-start">START — nadawaj lokalizację</button>
+      <button id="stopBtn" class="btn-stop">ZJAZD — ukryj lokalizację</button>
+    </div>
+
+    <div id="log" class="log"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyByGJsDmrByuym_LF_1kD_O6BdNM1wrs60",
+      authDomain: "lokalizacja-tramwaju-sanok.firebaseapp.com",
+      databaseURL: "https://lokalizacja-tramwaju-sanok-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "lokalizacja-tramwaju-sanok",
+      storageBucket: "lokalizacja-tramwaju-sanok.firebasestorage.app",
+      messagingSenderId: "711623472858",
+      appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    const authBox = document.getElementById("authBox");
+    const controlBox = document.getElementById("controlBox");
+    const log = document.getElementById("log");
+    let watchId = null;
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        authBox.classList.add("hidden");
+        controlBox.classList.remove("hidden");
+        log.textContent = `Zalogowano jako ${user.email}`;
+      } else {
+        authBox.classList.remove("hidden");
+        controlBox.classList.add("hidden");
+      }
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (e) {
+        log.textContent = "Błąd logowania: " + e.message;
+      }
+    });
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        log.textContent = "Przeglądarka nie obsługuje GPS.";
+        return;
+      }
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+
+      watchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const msg = document.getElementById("message").value.trim() || "W trasie";
+          const speedKmh = typeof pos.coords.speed === "number" && !Number.isNaN(pos.coords.speed)
+            ? Math.round(pos.coords.speed * 3.6)
+            : null;
+
+          await set(ref(db, "tram"), {
+            active: true,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            speedKmh,
+            message: msg,
+            updatedAt: Date.now()
+          });
+          log.textContent = `Nadaję: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+        },
+        (err) => {
+          log.textContent = "Błąd GPS: " + err.message;
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
+    });
+
+    document.getElementById("stopBtn").addEventListener("click", async () => {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      await set(ref(db, "tram"), {
+        active: false,
+        message: "Zjazd do zajezdni — tramwaj poza trasą.",
+        updatedAt: Date.now()
+      });
+      log.textContent = "Nadawanie wyłączone — pinezka zniknęła z mapy.";
+    });
+  </script>
+</body>
+</html>
