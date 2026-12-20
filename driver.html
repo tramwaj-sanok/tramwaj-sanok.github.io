@@ -37,7 +37,7 @@
     button.ok { background: #15803d; border-color: #4ade80; }
     button.warn { background: #9a3412; border-color: #fb923c; }
     button.danger { background: #2b0d12; border-color: #991b1b; color: #fecaca; }
-    .err { color: #fca5a5; font-size: 13px; min-height: 18px; }
+    .err { color: #fca5a5; font-size: 13px; min-height: 18px; word-break: break-word; }
 
     #consoleView { display: none; max-width: 820px; margin: 0 auto; padding: 16px; gap: 12px; }
     .lcd {
@@ -143,7 +143,8 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { ref, update, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getDatabase, ref, update, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
     import { initAuthGuard } from "./auth-guard.js";
 
     const firebaseConfig = {
@@ -183,6 +184,7 @@
     let authRef = null;
     let dbRef = null;
     let currentUserId = null;
+    let panelInitializedForUid = null;
 
     let watchId = null;
     let delaySec = 0;
@@ -201,6 +203,16 @@
     let visitedStopKeys = new Set();
     let unsubs = [];
 
+    function showConsoleView() {
+      authView.style.display = "none";
+      consoleView.style.display = "grid";
+    }
+
+    function showAuthView() {
+      consoleView.style.display = "none";
+      authView.style.display = "grid";
+    }
+
     function loggedOutStorageKey(uid) {
       return `srg_course_logged_out_${uid || "anon"}`;
     }
@@ -215,11 +227,8 @@
 
     function writeLoggedOutFlag(uid, val) {
       try {
-        if (val) {
-          sessionStorage.setItem(loggedOutStorageKey(uid), "1");
-        } else {
-          sessionStorage.removeItem(loggedOutStorageKey(uid));
-        }
+        if (val) sessionStorage.setItem(loggedOutStorageKey(uid), "1");
+        else sessionStorage.removeItem(loggedOutStorageKey(uid));
       } catch (_) {}
     }
 
@@ -392,15 +401,9 @@
         const diff = nowSec - (course.startSec + delaySec);
         const departed = diff >= DEPARTED_GRACE_SEC;
         return {
-          stopIndex: -1,
-          stopName: "Brak przystanków",
-          schedSec: course.startSec,
-          etaSec: course.startSec + delaySec,
-          phase: departed ? "departed" : "eta",
-          departed,
-          boarding: false,
-          secondsToNext: Math.max(0, course.startSec + delaySec - nowSec),
-          departureDeltaSec: diff,
+          stopIndex: -1, stopName: "Brak przystanków", schedSec: course.startSec, etaSec: course.startSec + delaySec,
+          phase: departed ? "departed" : "eta", departed, boarding: false,
+          secondsToNext: Math.max(0, course.startSec + delaySec - nowSec), departureDeltaSec: diff,
           labelText: departed ? "Przystanek · ODJECHAŁ" : "Następny przystanek",
           etaText: departed ? "ODJECHAŁ" : `za ${formatDurationHuman(course.startSec + delaySec - nowSec)}`,
           statusText: departed ? `ODJECHAŁ (${formatSignedDelta(diff)})` : `Oczekiwanie (${formatSignedDelta(-diff)})`
@@ -417,14 +420,10 @@
       });
 
       distances.forEach(({ idx, dist }) => {
-        if (dist !== null && dist <= PIN_APPROACH_RADIUS_M) {
-          visitedStopKeys.add(`${course.id}__${idx}`);
-        }
+        if (dist !== null && dist <= PIN_APPROACH_RADIUS_M) visitedStopKeys.add(`${course.id}__${idx}`);
       });
 
-      const nearPin = distances
-        .filter((d) => d.dist !== null && d.dist <= PIN_APPROACH_RADIUS_M)
-        .sort((a, b) => a.dist - b.dist)[0];
+      const nearPin = distances.filter((d) => d.dist !== null && d.dist <= PIN_APPROACH_RADIUS_M).sort((a, b) => a.dist - b.dist)[0];
 
       let lastDepartedPinIdx = -1;
       for (let i = stops.length - 1; i >= 0; i--) {
@@ -460,16 +459,12 @@
         let activeIdx = stops.findIndex((s) => nowSec <= s.schedSec + delaySec + DEPARTED_GRACE_SEC);
         if (activeIdx !== -1 && isMoving && nowSec > stops[activeIdx].schedSec + delaySec) {
           const nextCandidate = Math.min(stops.length - 1, activeIdx + 1);
-          if (nextCandidate !== activeIdx && nowSec >= stops[nextCandidate].schedSec + delaySec - 10) {
-            activeIdx = nextCandidate;
-          }
+          if (nextCandidate !== activeIdx && nowSec >= stops[nextCandidate].schedSec + delaySec - 10) activeIdx = nextCandidate;
         }
         const isLastAfterTime = activeIdx === -1;
         idx = isLastAfterTime ? stops.length - 1 : activeIdx;
         const diffTmp = nowSec - (stops[idx].schedSec + delaySec);
-        const departedTmp = isLastAfterTime
-          ? diffTmp >= DEPARTED_GRACE_SEC
-          : (diffTmp > 0 && (diffTmp >= DEPARTED_GRACE_SEC || isMoving));
+        const departedTmp = isLastAfterTime ? diffTmp >= DEPARTED_GRACE_SEC : (diffTmp > 0 && (diffTmp >= DEPARTED_GRACE_SEC || isMoving));
         phase = departedTmp ? "departed" : "eta";
         pinDist = distances[idx]?.dist != null ? Math.round(distances[idx].dist) : null;
       }
@@ -497,18 +492,10 @@
       }
 
       return {
-        stopIndex: idx,
-        stopName: stop.name,
-        schedSec: stop.schedSec,
-        etaSec: targetSec,
-        phase,
-        departed: phase === "departed",
-        boarding: phase === "boarding",
-        secondsToNext: Math.max(0, targetSec - nowSec),
-        departureDeltaSec: diffFromTarget,
-        labelText,
-        etaText,
-        statusText
+        stopIndex: idx, stopName: stop.name, schedSec: stop.schedSec, etaSec: targetSec,
+        phase, departed: phase === "departed", boarding: phase === "boarding",
+        secondsToNext: Math.max(0, targetSec - nowSec), departureDeltaSec: diffFromTarget,
+        labelText, etaText, statusText
       };
     }
 
@@ -535,13 +522,11 @@
         coursePrompt.classList.remove("visible");
         return null;
       }
-
       if (courseLoggedOut || !courseActivatedByUser) {
         pendingNextIndex = null;
         coursePrompt.classList.remove("visible");
         return null;
       }
-
       if (currentCourseIndex < 0 || currentCourseIndex >= courses.length) {
         const activeIdx = courses.findIndex((c) => nowSec >= c.startSec && nowSec <= c.endSec);
         const upcomingIdx = courses.findIndex((c) => nowSec < c.startSec);
@@ -596,26 +581,19 @@
         return;
       }
 
-      document.getElementById("lcdDirection").textContent =
-        `Linia ${course.lineCode || "—"} · Kierunek ${course.label}`;
-      document.getElementById("lcdPaxLine").textContent =
-        `Mapa pasażera: ${course.passengerLine || "—"}`;
+      document.getElementById("lcdDirection").textContent = `Linia ${course.lineCode || "—"} · Kierunek ${course.label}`;
+      document.getElementById("lcdPaxLine").textContent = `Mapa pasażera: ${course.passengerLine || "—"}`;
 
       const timing = computeCourseTiming(course, nowSec);
       const total = course.stops.length;
-
       const etaEl = document.getElementById("lcdEtaNext");
       etaEl.className = timing.phase === "boarding" ? "badge-boarding" : "badge-eta";
 
       document.getElementById("lcdStopLabel").textContent = timing.labelText;
-      document.getElementById("lcdStop").textContent = total > 0
-        ? `${timing.stopIndex + 1}/${total} · ${timing.stopName}`
-        : timing.stopName;
-      document.getElementById("lcdStopTimes").textContent =
-        `${fromSec(timing.schedSec)} (${fromSec(timing.etaSec)})`;
+      document.getElementById("lcdStop").textContent = total > 0 ? `${timing.stopIndex + 1}/${total} · ${timing.stopName}` : timing.stopName;
+      document.getElementById("lcdStopTimes").textContent = `${fromSec(timing.schedSec)} (${fromSec(timing.etaSec)})`;
       etaEl.textContent = timing.etaText;
       document.getElementById("lcdDepartureStatus").textContent = timing.statusText;
-
       publishTimingToTram(timing);
     }
 
@@ -685,26 +663,14 @@
       if (currentUserId) writeLoggedOutFlag(currentUserId, true);
       if (authRef?.currentUser && dbRef) {
         await update(ref(dbRef, "tram"), {
-          active: false,
-          courseActive: false,
-          courseLoggedOut: true,
-          lat: null,
-          lng: null,
-          speed: null,
-          activeDirectionKey: null,
-          lineCode: null,
-          directionLabel: null,
-          passengerLine: null,
-          stopName: null,
-          stopPhase: null,
-          stopDeparted: false,
-          secondsToNextStop: null,
-          departureDeltaSec: null,
-          statusText: null,
+          active: false, courseActive: false, courseLoggedOut: true,
+          lat: null, lng: null, speed: null, activeDirectionKey: null,
+          lineCode: null, directionLabel: null, passengerLine: null,
+          stopName: null, stopPhase: null, stopDeparted: false,
+          secondsToNextStop: null, departureDeltaSec: null, statusText: null,
           updatedAt: Date.now()
         }).catch(() => {});
       }
-
       selectLineZeroCourse();
       renderLcd();
     }
@@ -730,13 +696,8 @@
           tramSpeedMps = typeof speed === "number" && Number.isFinite(speed) ? speed : 0;
           document.getElementById("lcdGps").textContent = "GPS: LIVE";
           update(ref(dbRef, "tram"), {
-            active: true,
-            courseActive: true,
-            courseLoggedOut: false,
-            lat,
-            lng,
-            speed: tramSpeedMps,
-            delaySec,
+            active: true, courseActive: true, courseLoggedOut: false,
+            lat, lng, speed: tramSpeedMps, delaySec,
             activeDirectionKey: course?.directionKey || null,
             lineCode: course?.lineCode || null,
             directionLabel: course?.label || null,
@@ -764,105 +725,132 @@
       });
     });
 
+    async function mountConsoleForUser(auth, db, user) {
+      if (!user) return;
+      if (panelInitializedForUid === user.uid && unsubs.length > 0) {
+        showConsoleView();
+        return;
+      }
+
+      authRef = auth;
+      dbRef = db;
+      currentUserId = user.uid;
+      panelInitializedForUid = user.uid;
+
+      showConsoleView();
+
+      unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
+      unsubs = [];
+
+      courseLoggedOut = readLoggedOutFlag(user.uid);
+      courseActivatedByUser = !courseLoggedOut;
+      selectLineZeroCourse();
+
+      try {
+        const token = await user.getIdToken();
+        document.getElementById("jwtBadge").textContent = `JWT: OK (${token.slice(0, 8)}…)`;
+      } catch (_) {
+        document.getElementById("jwtBadge").textContent = "JWT: ERR";
+      }
+
+      unsubs.push(
+        onValue(ref(db, "schedule"), (snap) => {
+          const prevKey = currentCourseIndex >= 0 ? (courses[currentCourseIndex]?.directionKey || "") : "";
+          courses = buildCourses(snap.val() || {});
+          if (courseLoggedOut || !courseActivatedByUser) {
+            selectLineZeroCourse();
+          } else if (prevKey) {
+            const matchedIdx = courses.findIndex((c) => c.directionKey === prevKey);
+            currentCourseIndex = matchedIdx !== -1 ? matchedIdx : findLineZeroIndex();
+            rebuildCourseSelect();
+          } else {
+            currentCourseIndex = findLineZeroIndex();
+            rebuildCourseSelect();
+          }
+          dismissedNextIndex = null;
+          lastPublishedCourseId = "";
+          renderLcd();
+        }, (err) => {
+          loginError.textContent = `Błąd schedule: ${err.message}`;
+        }),
+        onValue(ref(db, "stops"), (snap) => {
+          stopsMap = snap.val() || {};
+          renderLcd();
+        }),
+        onValue(ref(db, "tram"), (snap) => {
+          const d = snap.val() || {};
+          if (typeof d.delaySec === "number") {
+            delaySec = d.delaySec;
+            document.getElementById("delayLabel").textContent = `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
+          }
+          if (d.courseLoggedOut === true || d.courseActive === false) {
+            courseLoggedOut = true;
+            courseActivatedByUser = false;
+            writeLoggedOutFlag(user.uid, true);
+            selectLineZeroCourse();
+          } else if (d.courseActive === true && d.activeDirectionKey) {
+            courseLoggedOut = false;
+            courseActivatedByUser = true;
+            writeLoggedOutFlag(user.uid, false);
+            const matchedIdx = courses.findIndex((c) => c.directionKey === d.activeDirectionKey);
+            if (matchedIdx !== -1) {
+              currentCourseIndex = matchedIdx;
+              rebuildCourseSelect();
+            }
+          }
+          if (isInLodz(d.lat, d.lng)) {
+            tramPos = { active: Boolean(d.active), lat: d.lat, lng: d.lng };
+            tramSpeedMps = typeof d.speed === "number" && Number.isFinite(d.speed) ? d.speed : 0;
+            document.getElementById("lcdGps").textContent = d.active ? "GPS: LIVE" : "GPS: OFF";
+          } else {
+            tramPos = null;
+            tramSpeedMps = 0;
+            document.getElementById("lcdGps").textContent = "GPS: OFF";
+          }
+          renderLcd();
+        })
+      );
+    }
+
     setInterval(renderLcd, 1000);
 
-    await initAuthGuard(app, {
-      authView,
-      panelView: consoleView,
-      loginForm,
-      emailInput,
-      passwordInput,
-      rememberInput,
-      loginBtn,
-      loginError,
-      logoutBtn: document.getElementById("logoutBtn"),
-      defaultPersistMode: "session",
-      onAuthenticated: async (auth, db, user) => {
-        authRef = auth;
-        dbRef = db;
-        currentUserId = user.uid;
-
-        unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
-        unsubs = [];
-
-        courseLoggedOut = readLoggedOutFlag(user.uid);
-        courseActivatedByUser = !courseLoggedOut;
-        selectLineZeroCourse();
-
-        try {
-          const token = await user.getIdToken();
-          document.getElementById("jwtBadge").textContent = `JWT: OK (${token.slice(0, 8)}…)`;
-        } catch (_) {
-          document.getElementById("jwtBadge").textContent = "JWT: ERR";
+    try {
+      await initAuthGuard(app, {
+        authView,
+        panelView: consoleView,
+        loginForm,
+        emailInput,
+        passwordInput,
+        rememberInput,
+        loginBtn,
+        loginError,
+        logoutBtn: document.getElementById("logoutBtn"),
+        defaultPersistMode: "session",
+        onAuthenticated: async (auth, db, user) => {
+          await mountConsoleForUser(auth, db, user);
+        },
+        onLoggedOut: async () => {
+          unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
+          unsubs = [];
+          currentUserId = null;
+          panelInitializedForUid = null;
+          document.getElementById("jwtBadge").textContent = "JWT: —";
+          stopGps();
+          showAuthView();
+        },
+        onForcedLogout: () => {
+          loginError.textContent = "Konto zostało zalogowane na innym urządzeniu. Sesja została wylogowana.";
         }
-
-        unsubs.push(
-          onValue(ref(db, "schedule"), (snap) => {
-            const prevKey = currentCourseIndex >= 0 ? (courses[currentCourseIndex]?.directionKey || "") : "";
-            courses = buildCourses(snap.val() || {});
-            if (courseLoggedOut || !courseActivatedByUser) {
-              selectLineZeroCourse();
-            } else if (prevKey) {
-              const matchedIdx = courses.findIndex((c) => c.directionKey === prevKey);
-              currentCourseIndex = matchedIdx !== -1 ? matchedIdx : findLineZeroIndex();
-              rebuildCourseSelect();
-            } else {
-              currentCourseIndex = findLineZeroIndex();
-              rebuildCourseSelect();
-            }
-            dismissedNextIndex = null;
-            lastPublishedCourseId = "";
-            renderLcd();
-          }),
-          onValue(ref(db, "stops"), (snap) => {
-            stopsMap = snap.val() || {};
-            renderLcd();
-          }),
-          onValue(ref(db, "tram"), (snap) => {
-            const d = snap.val() || {};
-            if (typeof d.delaySec === "number") {
-              delaySec = d.delaySec;
-              document.getElementById("delayLabel").textContent = `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
-            }
-            if (d.courseLoggedOut === true || d.courseActive === false) {
-              courseLoggedOut = true;
-              courseActivatedByUser = false;
-              writeLoggedOutFlag(user.uid, true);
-              selectLineZeroCourse();
-            } else if (d.courseActive === true && d.activeDirectionKey) {
-              courseLoggedOut = false;
-              courseActivatedByUser = true;
-              writeLoggedOutFlag(user.uid, false);
-              const matchedIdx = courses.findIndex((c) => c.directionKey === d.activeDirectionKey);
-              if (matchedIdx !== -1) {
-                currentCourseIndex = matchedIdx;
-                rebuildCourseSelect();
-              }
-            }
-            if (isInLodz(d.lat, d.lng)) {
-              tramPos = { active: Boolean(d.active), lat: d.lat, lng: d.lng };
-              tramSpeedMps = typeof d.speed === "number" && Number.isFinite(d.speed) ? d.speed : 0;
-              document.getElementById("lcdGps").textContent = d.active ? "GPS: LIVE" : "GPS: OFF";
-            } else {
-              tramPos = null;
-              tramSpeedMps = 0;
-              document.getElementById("lcdGps").textContent = "GPS: OFF";
-            }
-            renderLcd();
-          })
-        );
-      },
-      onLoggedOut: async () => {
-        unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
-        unsubs = [];
-        currentUserId = null;
-        document.getElementById("jwtBadge").textContent = "JWT: —";
-        stopGps();
-      },
-      onForcedLogout: () => {
-        loginError.textContent = "Konto zostało zalogowane na innym urządzeniu. Sesja została wylogowana.";
-      }
-    });
+      });
+    } catch (err) {
+      loginError.textContent = `AuthGuard fallback: ${err?.message || err}`;
+      const auth = getAuth(app);
+      const db = getDatabase(app);
+      onAuthStateChanged(auth, (user) => {
+        if (user) mountConsoleForUser(auth, db, user);
+        else showAuthView();
+      });
+    }
   </script>
 </body>
 </html>
