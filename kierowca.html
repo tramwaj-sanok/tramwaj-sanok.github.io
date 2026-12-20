@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SRG-6000P — Uproszczony sterownik</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100vh;
+      background: #080c12;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #authView {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+    }
+    .login-box {
+      width: 100%;
+      max-width: 390px;
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 22px;
+      display: grid;
+      gap: 12px;
+    }
+    .login-box h1 { margin: 0; font-size: 20px; }
+    label { display: grid; gap: 4px; font-size: 13px; color: #cbd5e1; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid #475569;
+      background: #090d14;
+      color: #f8fafc;
+      font-size: 14px;
+    }
+    button {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.primary { background: #2563eb; border-color: #60a5fa; }
+    button.ok { background: #15803d; border-color: #4ade80; }
+    button.warn { background: #9a3412; border-color: #fb923c; }
+    .err { color: #fca5a5; font-size: 13px; min-height: 18px; }
+
+    #consoleView {
+      display: none;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .lcd {
+      background: #071913;
+      border: 2px solid #10b981;
+      border-radius: 16px;
+      padding: 20px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      display: grid;
+      gap: 12px;
+    }
+    .lcd-direction {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      border-bottom: 1px solid rgba(16, 185, 129, 0.35);
+      padding-bottom: 10px;
+    }
+    .lcd-dir-title {
+      font-size: clamp(22px, 4vw, 34px);
+      font-weight: 800;
+      color: #a7f3d0;
+    }
+    .lcd-clock {
+      font-size: clamp(20px, 3.5vw, 30px);
+      font-weight: 800;
+      color: #6ee7b7;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .lcd-stop-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #34d399;
+    }
+    .lcd-stop-main {
+      font-size: clamp(20px, 3.4vw, 28px);
+      font-weight: 700;
+      color: #ecfdf5;
+    }
+    .lcd-stop-times {
+      font-size: clamp(16px, 2.6vw, 22px);
+      color: #6ee7b7;
+      font-variant-numeric: tabular-nums;
+    }
+    .lcd-meta {
+      font-size: 12px;
+      color: #6ee7b7;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .prompt-box {
+      display: none;
+      background: #2b1d06;
+      border: 2px solid #f59e0b;
+      border-radius: 14px;
+      padding: 14px 16px;
+      gap: 10px;
+    }
+    .prompt-box.visible { display: grid; }
+    .prompt-title { font-size: 17px; font-weight: 800; color: #fde68a; }
+    .prompt-desc { font-size: 13px; color: #fef3c7; }
+
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .mono { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <section id="authView">
+    <form id="loginForm" class="login-box" novalidate>
+      <h1>SRG-6000P — Logowanie</h1>
+      <label>
+        E-mail
+        <input id="emailInput" type="email" autocomplete="username" required />
+      </label>
+      <label>
+        Hasło
+        <input id="passwordInput" type="password" autocomplete="current-password" required />
+      </label>
+      <button id="loginBtn" class="primary" type="submit">Zaloguj</button>
+      <div id="loginError" class="err" role="alert"></div>
+    </form>
+  </section>
+
+  <main id="consoleView">
+    <section class="lcd" aria-live="polite">
+      <div class="lcd-direction">
+        <span id="lcdDirection" class="lcd-dir-title">BRAK KURSU</span>
+        <span id="lcdClock" class="lcd-clock">--:--:--</span>
+      </div>
+      <div>
+        <div class="lcd-stop-label">Przystanek</div>
+        <div id="lcdStop" class="lcd-stop-main">—</div>
+        <div id="lcdStopTimes" class="lcd-stop-times">--:--:-- (--:--:--)</div>
+      </div>
+      <div class="lcd-meta">
+        <span id="lcdGps">GPS: OFF</span>
+        <span id="lcdTerminalState">Koniec trasy: brak</span>
+      </div>
+    </section>
+
+    <section id="coursePrompt" class="prompt-box" role="dialog" aria-live="assertive">
+      <div class="prompt-title">Czy zmienić kurs na kolejny?</div>
+      <div id="promptDetails" class="prompt-desc"></div>
+      <div class="bar" style="background:transparent;border:0;padding:0;">
+        <button id="confirmNextBtn" class="ok" type="button">Zmień kurs</button>
+        <button id="stayCurrentBtn" type="button">Zostań na obecnym</button>
+      </div>
+    </section>
+
+    <section class="bar">
+      <button id="gpsStartBtn" class="ok" type="button">Start GPS</button>
+      <button id="gpsStopBtn" type="button">Stop GPS</button>
+      <button data-delay="-30" type="button">-30 s</button>
+      <button data-delay="0" type="button">0 s</button>
+      <button data-delay="30" class="warn" type="button">+30 s</button>
+      <span id="delayLabel" class="mono" style="font-size:12px;color:#94a3b8;">Odchyłka: 0 s</span>
+      <button id="logoutBtn" type="button" style="margin-left:auto;">Wyloguj</button>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
+      update,
+      onValue
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyByGJsDmrByuym_LF_1kD_O6BdNM1wrs60",
+      authDomain: "lokalizacja-tramwaju-sanok.firebaseapp.com",
+      databaseURL: "https://lokalizacja-tramwaju-sanok-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "lokalizacja-tramwaju-sanok",
+      storageBucket: "lokalizacja-tramwaju-sanok.firebasestorage.app",
+      messagingSenderId: "711623472858",
+      appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
+    };
+
+    const LODZ_SW = [51.65, 19.25];
+    const LODZ_NE = [51.86, 19.68];
+    const STOP_STEP_SEC = 30;
+    const DWELL_STEP_SEC = 30;
+    const TERMINAL_RADIUS_M = 160;
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    const authView = document.getElementById("authView");
+    const consoleView = document.getElementById("consoleView");
+    const loginForm = document.getElementById("loginForm");
+    const loginBtn = document.getElementById("loginBtn");
+    const loginError = document.getElementById("loginError");
+    const coursePrompt = document.getElementById("coursePrompt");
+    const promptDetails = document.getElementById("promptDetails");
+
+    let watchId = null;
+    let delaySec = 0;
+    let tramPos = null; // { lat, lng, active }
+    let stopsMap = {};
+    let courses = [];
+    let currentCourseIndex = -1;
+    let pendingNextIndex = null;
+    let dismissedNextIndex = null;
+    let unsubs = [];
+
+    function isInLodz(lat, lng) {
+      return (
+        typeof lat === "number" &&
+        typeof lng === "number" &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= LODZ_SW[0] && lat <= LODZ_NE[0] &&
+        lng >= LODZ_SW[1] && lng <= LODZ_NE[1]
+      );
+    }
+
+    function distanceMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function toSec(hms) {
+      const [h = 0, m = 0, s = 0] = String(hms || "0:0:0").split(":").map(Number);
+      return h * 3600 + m * 60 + s;
+    }
+
+    function fromSec(sec) {
+      const n = ((Math.round(sec) % 86400) + 86400) % 86400;
+      return [
+        String(Math.floor(n / 3600)).padStart(2, "0"),
+        String(Math.floor((n % 3600) / 60)).padStart(2, "0"),
+        String(n % 60).padStart(2, "0")
+      ].join(":");
+    }
+
+    function buildCourses(scheduleVal) {
+      const dirsObj = scheduleVal?.directions && typeof scheduleVal.directions === "object"
+        ? scheduleVal.directions
+        : scheduleVal;
+      const list = [];
+      Object.entries(dirsObj || {}).forEach(([key, dir]) => {
+        if (!dir || typeof dir !== "object") return;
+        const deps = Array.isArray(dir.departures)
+          ? dir.departures.filter(Boolean)
+          : dir.departures ? Object.values(dir.departures).filter(Boolean) : [];
+        const stops = Array.isArray(dir.stops)
+          ? dir.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
+          : [];
+
+        deps.forEach((depStr) => {
+          const startSec = toSec(depStr);
+          const stopTimes = stops.map((name, idx) => ({
+            name,
+            schedSec: startSec + idx * (STOP_STEP_SEC + DWELL_STEP_SEC) + DWELL_STEP_SEC
+          }));
+          const endSec = stopTimes.length ? stopTimes[stopTimes.length - 1].schedSec : startSec + 60;
+          list.push({
+            id: `${key}_${depStr}`,
+            line: dir.line || "",
+            label: dir.label || key,
+            startSec,
+            endSec,
+            stops: stopTimes
+          });
+        });
+      });
+      return list.sort((a, b) => a.startSec - b.startSec);
+    }
+
+    function findStopCoords(stopName) {
+      const target = String(stopName || "").trim().toLowerCase();
+      if (!target) return null;
+      for (const s of Object.values(stopsMap || {})) {
+        if (!s || !isInLodz(s.lat, s.lng)) continue;
+        if (String(s.name || "").trim().toLowerCase() === target) {
+          return { lat: s.lat, lng: s.lng, tol: Number(s.toleranceSec) || TERMINAL_RADIUS_M };
+        }
+      }
+      return null;
+    }
+
+    function isAtTerminal(course) {
+      if (!course || !course.stops.length) return false;
+      if (!tramPos || !tramPos.active || !isInLodz(tramPos.lat, tramPos.lng)) return false;
+      const lastStop = course.stops[course.stops.length - 1];
+      const coords = findStopCoords(lastStop.name);
+      if (!coords) return false;
+      const dist = distanceMeters(tramPos.lat, tramPos.lng, coords.lat, coords.lng);
+      const radius = Math.max(TERMINAL_RADIUS_M, coords.tol);
+      return { atTerminal: dist <= radius, dist: Math.round(dist), name: lastStop.name };
+    }
+
+    function syncCoursesAndPrompt(nowSec) {
+      if (!courses.length) {
+        currentCourseIndex = -1;
+        pendingNextIndex = null;
+        coursePrompt.classList.remove("visible");
+        return null;
+      }
+
+      // Początkowy dobór kursu wg czasu rzeczywistego
+      if (currentCourseIndex < 0 || currentCourseIndex >= courses.length) {
+        const activeIdx = courses.findIndex((c) => nowSec >= c.startSec && nowSec <= c.endSec);
+        const upcomingIdx = courses.findIndex((c) => nowSec < c.startSec);
+        currentCourseIndex = activeIdx !== -1 ? activeIdx : (upcomingIdx !== -1 ? upcomingIdx : courses.length - 1);
+      }
+
+      const currentCourse = courses[currentCourseIndex];
+      const nextIdx = currentCourseIndex + 1 < courses.length ? currentCourseIndex + 1 : -1;
+      const termCheck = isAtTerminal(currentCourse);
+      const atEnd = typeof termCheck === "object" && termCheck.atTerminal;
+
+      document.getElementById("lcdTerminalState").textContent = typeof termCheck === "object"
+        ? `Punkt końcowy (${termCheck.name}): ${atEnd ? "TAK" : `NIE (${termCheck.dist} m)`}`
+        : "Punkt końcowy: brak pinezki";
+
+      // Automatyczna zmiana / monit tylko gdy czas rzeczywisty osiągnął kolejny kurs
+      if (nextIdx !== -1 && nowSec >= courses[nextIdx].startSec) {
+        if (atEnd) {
+          if (dismissedNextIndex !== nextIdx) {
+            pendingNextIndex = nextIdx;
+            const nextC = courses[nextIdx];
+            promptDetails.textContent =
+              `Osiągnięto punkt końcowy (${termCheck.name}). Kolejny kurs: ${[nextC.line, nextC.label].filter(Boolean).join(" ")} od ${fromSec(nextC.startSec)}.`;
+            coursePrompt.classList.add("visible");
+          }
+        } else {
+          // Nie jest w punkcie końcowym — blokuj zmianę kursu i ukryj monit
+          pendingNextIndex = null;
+          coursePrompt.classList.remove("visible");
+        }
+      } else {
+        pendingNextIndex = null;
+        coursePrompt.classList.remove("visible");
+      }
+
+      return currentCourse;
+    }
+
+    function renderLcd() {
+      const now = new Date();
+      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      document.getElementById("lcdClock").textContent = fromSec(nowSec);
+
+      const course = syncCoursesAndPrompt(nowSec);
+      if (!course) {
+        document.getElementById("lcdDirection").textContent = "BRAK KURSU";
+        document.getElementById("lcdStop").textContent = "—";
+        document.getElementById("lcdStopTimes").textContent = "--:--:-- (--:--:--)";
+        return;
+      }
+
+      const dirText = [course.line, course.label].filter(Boolean).join(" → ") || "Kurs";
+      document.getElementById("lcdDirection").textContent = dirText;
+
+      const stops = course.stops;
+      if (!stops.length) {
+        document.getElementById("lcdStop").textContent = "Brak przystanków";
+        document.getElementById("lcdStopTimes").textContent = `${fromSec(course.startSec)} (${fromSec(course.startSec + delaySec)})`;
+        return;
+      }
+
+      let stopIdx = stops.findIndex((s) => nowSec <= s.schedSec + delaySec);
+      if (stopIdx === -1) stopIdx = stops.length - 1;
+      const stop = stops[stopIdx];
+
+      const schedStr = fromSec(stop.schedSec);
+      const realStr = fromSec(stop.schedSec + delaySec);
+      document.getElementById("lcdStop").textContent = `${stopIdx + 1}/${stops.length} · ${stop.name}`;
+      document.getElementById("lcdStopTimes").textContent = `${schedStr} (${realStr})`;
+    }
+
+    document.getElementById("confirmNextBtn").addEventListener("click", () => {
+      if (pendingNextIndex !== null) {
+        currentCourseIndex = pendingNextIndex;
+        pendingNextIndex = null;
+        dismissedNextIndex = null;
+        coursePrompt.classList.remove("visible");
+        renderLcd();
+      }
+    });
+
+    document.getElementById("stayCurrentBtn").addEventListener("click", () => {
+      dismissedNextIndex = pendingNextIndex;
+      pendingNextIndex = null;
+      coursePrompt.classList.remove("visible");
+    });
+
+    function stopGps() {
+      if (watchId !== null && "geolocation" in navigator) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      if (tramPos) tramPos.active = false;
+      document.getElementById("lcdGps").textContent = "GPS: OFF";
+      if (auth.currentUser) {
+        update(ref(db, "tram"), { active: false, updatedAt: Date.now() }).catch(() => {});
+      }
+    }
+
+    document.getElementById("gpsStartBtn").addEventListener("click", () => {
+      if (!("geolocation" in navigator)) return;
+      stopGps();
+      document.getElementById("lcdGps").textContent = "GPS: INIT...";
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude: lat, longitude: lng, speed } = pos.coords;
+          tramPos = { active: true, lat, lng };
+          document.getElementById("lcdGps").textContent = "GPS: LIVE";
+          update(ref(db, "tram"), {
+            active: true,
+            lat,
+            lng,
+            speed: typeof speed === "number" ? speed : 0,
+            delaySec,
+            updatedAt: Date.now()
+          }).catch(() => {});
+          renderLcd();
+        },
+        (err) => {
+          document.getElementById("lcdGps").textContent = `GPS: ERR (${err.code})`;
+        },
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+      );
+    });
+
+    document.getElementById("gpsStopBtn").addEventListener("click", stopGps);
+
+    document.querySelectorAll("[data-delay]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const delta = Number(btn.dataset.delay);
+        delaySec = delta === 0 ? 0 : delaySec + delta;
+        document.getElementById("delayLabel").textContent =
+          `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
+        if (auth.currentUser) {
+          update(ref(db, "tram"), { delaySec, updatedAt: Date.now() }).catch(() => {});
+        }
+        renderLcd();
+      });
+    });
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("emailInput").value.trim();
+      const password = document.getElementById("passwordInput").value;
+      loginBtn.disabled = true;
+      loginError.textContent = "";
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        const code = err?.code || "";
+        loginError.textContent = (code === "auth/wrong-password" || code === "auth/invalid-credential")
+          ? "Złe hasło."
+          : `Błąd logowania (${code || "auth"}).`;
+      } finally {
+        loginBtn.disabled = false;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      stopGps();
+      await signOut(auth);
+    });
+
+    function clearSubs() {
+      unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
+      unsubs = [];
+    }
+
+    setInterval(renderLcd, 1000);
+
+    onAuthStateChanged(auth, (user) => {
+      authView.style.display = user ? "none" : "grid";
+      consoleView.style.display = user ? "grid" : "none";
+      clearSubs();
+      if (!user) {
+        stopGps();
+        return;
+      }
+
+      unsubs.push(
+        onValue(ref(db, "schedule"), (snap) => {
+          courses = buildCourses(snap.val() || {});
+          currentCourseIndex = -1;
+          dismissedNextIndex = null;
+          renderLcd();
+        }),
+        onValue(ref(db, "stops"), (snap) => {
+          stopsMap = snap.val() || {};
+          renderLcd();
+        }),
+        onValue(ref(db, "tram"), (snap) => {
+          const d = snap.val() || {};
+          if (typeof d.delaySec === "number") {
+            delaySec = d.delaySec;
+            document.getElementById("delayLabel").textContent =
+              `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
+          }
+          if (isInLodz(d.lat, d.lng)) {
+            tramPos = { active: Boolean(d.active), lat: d.lat, lng: d.lng };
+            document.getElementById("lcdGps").textContent = d.active ? "GPS: LIVE" : "GPS: OFF";
+          }
+          renderLcd();
+        })
+      );
+    });
+  </script>
+</body>
+</html>
