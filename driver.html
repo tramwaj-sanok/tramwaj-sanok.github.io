@@ -18,6 +18,7 @@
     /* Ekran logowania */
     .login-wrap {
       min-height: 100vh;
+      width: 100%;
       display: grid;
       place-items: center;
       padding: 16px;
@@ -25,7 +26,7 @@
     }
     .login-card {
       width: 100%;
-      max-width: 410px;
+      max-width: 420px;
       background: #0e141d;
       border: 2px solid #0e7490;
       border-radius: 10px;
@@ -36,14 +37,17 @@
     .login-card h1 { margin: 0; font-size: 20px; color: #eab308; }
     .login-card label { display: grid; gap: 5px; font-size: 12px; color: #cbd5e1; }
     .login-card input {
+      width: 100%;
       padding: 10px 12px;
       border-radius: 6px;
       border: 1px solid #334155;
       background: #06090e;
       color: #fff;
       font-size: 14px;
+      user-select: text;
     }
     .login-btn {
+      width: 100%;
       padding: 11px;
       border-radius: 6px;
       border: 1px solid #22d3ee;
@@ -52,7 +56,14 @@
       font-weight: 800;
       cursor: pointer;
     }
-    .auth-msg { font-size: 12px; color: #fca5a5; min-height: 16px; }
+    .login-btn:disabled { opacity: 0.6; cursor: wait; }
+    .auth-msg {
+      font-size: 12px;
+      color: #fca5a5;
+      min-height: 18px;
+      word-break: break-word;
+      user-select: text;
+    }
 
     /* Obudowa sterownika R&G SRG-6000P */
     .bezel-wrap {
@@ -247,7 +258,7 @@
     }
     .next-time { color: #fef08a; }
 
-    /* Dolny pasek przycisków jak na SRG-6000P */
+    /* Dolny pasek przycisków */
     .cmd-bar {
       display: grid;
       grid-template-columns: 1.25fr 68px 76px 76px 68px 1.25fr;
@@ -283,9 +294,6 @@
       border-color: #4ade80;
       color: #ffffff;
     }
-    .cmd-btn.active-auto {
-      outline: 2px solid #facc15;
-    }
 
     .course-drawer {
       display: flex;
@@ -319,20 +327,20 @@
   </style>
 </head>
 <body>
-  <!-- Logowanie (te same dane co udostępnianie lokalizacji) -->
+  <!-- Logowanie (te same dane co do panelu admina / GPS) -->
   <div id="loginWrap" class="login-wrap">
-    <div class="login-card">
+    <form id="loginForm" class="login-card" novalidate>
       <h1>R&amp;G SRG-6000P — Logowanie</h1>
       <div style="font-size:12px;color:#94a3b8;">Użyj tych samych danych, co do udostępniania lokalizacji.</div>
       <label>E-mail
-        <input id="emailInput" type="email" autocomplete="username" placeholder="motorniczy@domena.pl" />
+        <input id="emailInput" type="email" autocomplete="username" required placeholder="motorniczy@domena.pl" />
       </label>
       <label>Hasło
-        <input id="passwordInput" type="password" autocomplete="current-password" placeholder="••••••••" />
+        <input id="passwordInput" type="password" autocomplete="current-password" required placeholder="••••••••" />
       </label>
-      <button id="loginBtn" class="login-btn" type="button">Zaloguj do sterownika</button>
-      <div id="authMsg" class="auth-msg"></div>
-    </div>
+      <button id="loginBtn" class="login-btn" type="submit">Zaloguj do sterownika</button>
+      <div id="authMsg" class="auth-msg" role="alert"></div>
+    </form>
   </div>
 
   <!-- Widok sterownika -->
@@ -361,151 +369,4 @@
             <div id="clockBox" class="clock">--:--:--</div>
           </div>
 
-          <div id="destBox" class="dest-box">—</div>
-
-          <div class="line-ip-row">
-            <div class="line-text">Linia: <em id="lineVal">T01/</em></div>
-            <div id="ipBadge" class="ip-badge">IP[09]:1</div>
-          </div>
-
-          <div id="stopCounter" class="stop-counter">Przystanek: 0/0</div>
-
-          <div class="curr-banner">
-            <div id="currName" class="curr-stop-name">—</div>
-            <div id="currSub" class="curr-stop-sub">—</div>
-          </div>
-
-          <div class="next-grid">
-            <div id="deltaBox" class="delta-box ontime">00:00</div>
-            <div class="next-stack">
-              <div id="nextRow1" class="next-row">—</div>
-              <div id="nextRow2" class="next-row">—</div>
-            </div>
-          </div>
-
-          <div id="courseDrawer" class="course-drawer hidden">
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <span>Kurs:</span>
-              <select id="courseSelect"></select>
-              <span id="modeBadge" style="color:#38bdf8;font-weight:800;">AUTO</span>
-            </div>
-            <div id="telemetryMeta" style="color:#94a3b8;">GPS: OFF · korekta: 0 s</div>
-          </div>
-
-          <div class="cmd-bar">
-            <button id="changeCourseBtn" class="cmd-btn" type="button">Zmień Kurs</button>
-            <button id="prevBtn" class="cmd-btn" type="button">&#9664;</button>
-            <button id="autoBtn" class="cmd-btn cancel" type="button" title="Powrót do AUTO">&#10005;</button>
-            <button id="confirmBtn" class="cmd-btn confirm" type="button" title="Zatwierdź wybór">&#10003;</button>
-            <button id="nextBtn" class="cmd-btn" type="button">&#9654;</button>
-            <button id="logoutBtn" class="cmd-btn" type="button">Wymelduj</button>
-          </div>
-        </section>
-      </div>
-    </div>
-  </div>
-
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import {
-      getAuth,
-      signInWithEmailAndPassword,
-      signOut,
-      onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyByGJsDmrByuym_LF_1kD_O6BdNM1wrs60",
-      authDomain: "lokalizacja-tramwaju-sanok.firebaseapp.com",
-      databaseURL: "https://lokalizacja-tramwaju-sanok-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "lokalizacja-tramwaju-sanok",
-      storageBucket: "lokalizacja-tramwaju-sanok.firebasestorage.app",
-      messagingSenderId: "711623472858",
-      appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
-    };
-
-    const STOP_STEP_SEC = 30;
-    const DWELL_STEP_SEC = 30;
-    const TOLERANCE_SEC = 30;
-
-    const FALLBACK_DIRECTIONS = {
-      to_plac: {
-        label: "Plac Niepodległości",
-        line: "T01/",
-        departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
-        stops: [
-          "Północna", "Franciszkańska / Smugowa", "Wojska Polskiego", "Źródłowa",
-          "Park Staromiejski", "Legionów / Gdańska", "Zielona / Kościuszki",
-          "Mickiewicza / Kościuszki", "Ratuszowa / Piotrkowska", "Plac Niepodległości"
-        ]
-      },
-      to_polnocna: {
-        label: "Północna",
-        line: "T02/",
-        departures: ["12:30:00", "13:30:00", "14:30:00", "15:30:00", "16:30:00"],
-        stops: [
-          "Plac Niepodległości", "Ratuszowa / Piotrkowska", "Mickiewicza / Kościuszki",
-          "Zielona / Kościuszki", "Legionów / Gdańska", "Park Staromiejski",
-          "Źródłowa", "Wojska Polskiego", "Franciszkańska / Smugowa", "Północna"
-        ]
-      }
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
-
-    function toSec(hms) {
-      const [h = 0, m = 0, s = 0] = String(hms || "0:0:0").split(":").map(Number);
-      return h * 3600 + m * 60 + s;
-    }
-
-    function fromSec(sec) {
-      const n = ((Math.round(sec) % 86400) + 86400) % 86400;
-      return [
-        String(Math.floor(n / 3600)).padStart(2, "0"),
-        String(Math.floor((n % 3600) / 60)).padStart(2, "0"),
-        String(n % 60).padStart(2, "0")
-      ].join(":");
-    }
-
-    function fmtSignedMMSS(sec) {
-      const sign = sec > 0 ? "+" : sec < 0 ? "-" : "";
-      const abs = Math.abs(Math.round(sec));
-      const mm = String(Math.floor(abs / 60)).padStart(2, "0");
-      const ss = String(abs % 60).padStart(2, "0");
-      return `${sign}${mm}:${ss}`;
-    }
-
-    function fmtHM(sec) {
-      return fromSec(sec).slice(0, 5);
-    }
-
-    function normalizeDirections(raw) {
-      if (!raw || typeof raw !== "object") return FALLBACK_DIRECTIONS;
-      const src = raw.directions && typeof raw.directions === "object" ? raw.directions : raw;
-      const out = {};
-      for (const [key, val] of Object.entries(src)) {
-        if (!val || typeof val !== "object") continue;
-        const deps = Array.isArray(val.departures)
-          ? val.departures
-          : val.departures ? Object.values(val.departures) : [];
-        const stops = Array.isArray(val.stops)
-          ? val.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
-          : val.stops ? Object.values(val.stops).map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean) : [];
-        if (deps.length && stops.length) {
-          out[key] = {
-            label: val.label || key,
-            line: val.line || "T01/",
-            departures: deps,
-            stops
-          };
-        }
-      }
-      return Object.keys(out).length ? out : FALLBACK_DIRECTIONS;
-    }
-
-    function buildCourses(dirs) {
-      const list = [];
-      Object.values(dirs
+          <div id="
