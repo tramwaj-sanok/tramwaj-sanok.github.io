@@ -296,6 +296,219 @@
 
     renderSchedule();
     setInterval(renderSchedule, 15000);
+<script>
+    (function () {
+      const ROUTE_NAME = "Północna → Plac Niepodległości";
+
+      // Przystanki: travelMin = czas od poprzedniego, dwellMin = postój
+      const STOPS_TEMPLATE = [
+        { name: "Północna", travelMin: 0, dwellMin: 1 },
+        { name: "Franciszkanska / Smugowa", travelMin: 3, dwellMin: 0 },
+        { name: "Wojska Polskiego", travelMin: 3, dwellMin: 0 },
+        { name: "Źródłowa", travelMin: 3, dwellMin: 0 },
+        { name: "Park Staromiejski", travelMin: 3, dwellMin: 1 },
+        { name: "Legionów / Gdańska", travelMin: 3, dwellMin: 0 },
+        { name: "Zielona / Kościuszki", travelMin: 3, dwellMin: 0 },
+        { name: "Mickiewicza / Kościuszki", travelMin: 3, dwellMin: 0 },
+        { name: "Ratuszowa / Piotrkowska", travelMin: 4, dwellMin: 0 },
+        { name: "Plac Niepodległości", travelMin: 4, dwellMin: 0 }
+      ];
+
+      // Godziny odjazdów z przystanku początkowego (Północna)
+      const DEPARTURES = ["12:00", "12:45", "13:30", "14:15", "15:00"];
+
+      function toMin(hhmm) {
+        const [h, m] = hhmm.split(":").map(Number);
+        return h * 60 + m;
+      }
+
+      function fromMin(totalMin) {
+        const normalized = ((totalMin % 1440) + 1440) % 1440;
+        const h = String(Math.floor(normalized / 60)).padStart(2, "0");
+        const m = String(normalized % 60).padStart(2, "0");
+        return `${h}:${m}`;
+      }
+
+      function fmtDiff(mins) {
+        if (mins <= 0) return "za chwilę";
+        if (mins < 60) return `za ${mins} min`;
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        return m ? `za ${h} godz. ${m} min` : `za ${h} godz.`;
+      }
+
+      function buildCourses() {
+        return DEPARTURES.map((start, idx) => {
+          let cursor = toMin(start);
+          const stops = STOPS_TEMPLATE.map((st, sIdx) => {
+            cursor += st.travelMin;
+            const arrivalMin = cursor;
+            const departureMin = arrivalMin + (st.dwellMin || 0);
+            cursor = departureMin;
+            return {
+              order: sIdx + 1,
+              name: st.name,
+              arrivalMin,
+              departureMin,
+              timeLabel: st.dwellMin
+                ? `${fromMin(arrivalMin)} (odj. ${fromMin(departureMin)})`
+                : fromMin(arrivalMin)
+            };
+          });
+
+          const endMin = stops[stops.length - 1].arrivalMin;
+          return {
+            index: idx,
+            start,
+            end: fromMin(endMin),
+            startMin: toMin(start),
+            endMin,
+            route: ROUTE_NAME,
+            stops
+          };
+        });
+      }
+
+      const COURSES = buildCourses();
+      let selectedCourseIdx = null; // null = automatycznie bieżący / następny
+
+      const btnCurrent = document.getElementById("tabCurrent");
+      const btnAll = document.getElementById("tabAll");
+      const viewCurrent = document.getElementById("viewCurrent");
+      const viewAll = document.getElementById("viewAll");
+
+      function setTab(mode) {
+        const isCurrent = mode === "current";
+        if (viewCurrent) viewCurrent.style.display = isCurrent ? "block" : "none";
+        if (viewAll) viewAll.style.display = isCurrent ? "none" : "block";
+        if (btnCurrent) {
+          btnCurrent.style.background = isCurrent ? "#2563eb" : "#141820";
+          btnCurrent.style.color = isCurrent ? "#fff" : "#cbd5e1";
+        }
+        if (btnAll) {
+          btnAll.style.background = !isCurrent ? "#2563eb" : "#141820";
+          btnAll.style.color = !isCurrent ? "#fff" : "#cbd5e1";
+        }
+      }
+
+      btnCurrent?.addEventListener("click", () => setTab("current"));
+      btnAll?.addEventListener("click", () => setTab("all"));
+
+      function renderSchedule() {
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+
+        let liveIdx = -1;
+        let nextIdx = -1;
+        COURSES.forEach((c, i) => {
+          if (nowMin >= c.startMin && nowMin <= c.endMin) {
+            liveIdx = i;
+          } else if (nextIdx === -1 && nowMin < c.startMin) {
+            nextIdx = i;
+          }
+        });
+
+        const autoIdx = liveIdx !== -1 ? liveIdx : (nextIdx !== -1 ? nextIdx : COURSES.length - 1);
+        const shownIdx = selectedCourseIdx !== null ? selectedCourseIdx : autoIdx;
+        const shown = COURSES[shownIdx];
+
+        const titleEl = document.getElementById("scheduleTitle");
+        const badgeEl = document.getElementById("courseBadge");
+        const boxEl = document.getElementById("currentCourseBox");
+        const stopsEl = document.getElementById("courseStopsList");
+        const bodyEl = document.getElementById("scheduleBody");
+
+        if (titleEl) {
+          titleEl.textContent = `Rozkład jazdy · ${shown.route} (${shown.start}–${shown.end})`;
+        }
+
+        if (badgeEl) {
+          if (liveIdx !== -1) {
+            badgeEl.textContent = "Trwa kurs";
+            badgeEl.className = "badge live";
+          } else if (nextIdx !== -1) {
+            badgeEl.textContent = "Przerwa";
+            badgeEl.className = "badge";
+          } else {
+            badgeEl.textContent = "Koniec kursów";
+            badgeEl.className = "badge off";
+          }
+        }
+
+        if (boxEl) {
+          if (selectedCourseIdx !== null) {
+            boxEl.innerHTML = `Podgląd kursu <strong>${shown.start} – ${shown.end}</strong> (${shown.route}) · <button id="resetCourseAuto" type="button" style="background:none;border:0;color:#93c5fd;text-decoration:underline;cursor:pointer;padding:0;">wróć do auto</button>`;
+            document.getElementById("resetCourseAuto")?.addEventListener("click", () => {
+              selectedCourseIdx = null;
+              renderSchedule();
+            });
+          } else if (liveIdx !== -1) {
+            const left = Math.max(0, shown.endMin - nowMin);
+            boxEl.innerHTML = `<strong>${shown.start} – ${shown.end}</strong> · ${shown.route} (koniec za ${left} min)`;
+          } else if (nextIdx !== -1) {
+            const nxt = COURSES[nextIdx];
+            boxEl.innerHTML = `Przerwa. Następny kurs: <strong>${nxt.start} – ${nxt.end}</strong> (${fmtDiff(nxt.startMin - nowMin)})`;
+          } else {
+            boxEl.textContent = "Wszystkie zaplanowane kursy na dziś zakończyły się.";
+          }
+        }
+
+        if (stopsEl) {
+          let nextStopMarked = false;
+          stopsEl.innerHTML = shown.stops.map((st) => {
+            const isLiveShown = liveIdx === shownIdx;
+            const passed = isLiveShown && nowMin > st.departureMin;
+            let stateStyle = "";
+            let tag = "";
+
+            if (passed) {
+              stateStyle = "opacity:.55;";
+              tag = " · minięto";
+            } else if (isLiveShown && !nextStopMarked && nowMin <= st.departureMin) {
+              stateStyle = "border-color:#eab308;background:#262212;";
+              tag = " · następny";
+              nextStopMarked = true;
+            }
+
+            return `<li style="padding:9px 12px;border-radius:8px;background:#141820;border:1px solid #2b3240;display:flex;justify-content:space-between;gap:10px;${stateStyle}">
+              <span><strong>${st.order}.</strong> ${st.name}<span style="color:#94a3b8;font-size:12px;">${tag}</span></span>
+              <strong>${st.timeLabel}</strong>
+            </li>`;
+          }).join("");
+        }
+
+        if (bodyEl) {
+          bodyEl.innerHTML = COURSES.map((c, i) => {
+            let status = "Zaplanowany";
+            let rowStyle = "cursor:pointer;";
+            if (i === liveIdx) {
+              status = "● Trwa teraz";
+              rowStyle += "background:#16653433;font-weight:600;";
+            } else if (nowMin > c.endMin) {
+              status = "Zakończony";
+              rowStyle += "opacity:.55;";
+            } else if (i === nextIdx) {
+              status = `Następny (${fmtDiff(c.startMin - nowMin)})`;
+            }
+            const duration = c.endMin - c.startMin;
+            return `<tr data-course-idx="${i}" style="${rowStyle}">
+              <td>${c.start} – ${c.end} <span style="color:#94a3b8;font-size:12px;">(${duration} min)</span></td>
+              <td>${c.route}</td>
+              <td>${status}</td>
+            </tr>`;
+          }).join("");
+
+          bodyEl.querySelectorAll("tr[data-course-idx]").forEach((tr) => {
+            tr.addEventListener("click", () => {
+              selectedCourseIdx = Number(tr.dataset.courseIdx);
+              setTab("current");
+              renderSchedule();
+            });
+          });
+        }
+      }
+
+      renderSchedule();
+      setInterval(renderSchedule, 15000);
+    })();
   </script>
-</body>
-</html>
