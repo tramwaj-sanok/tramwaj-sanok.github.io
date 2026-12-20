@@ -3,413 +3,279 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>R&amp;G SRG-6000P — Logowanie i panel motorniczego</title>
+  <title>Panel admina — Tramwaj Łódź</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
   <style>
     * { box-sizing: border-box; }
-    html, body {
+    body {
       margin: 0;
-      min-height: 100vh;
-      background: #06080b;
-      color: #f1f5f9;
-      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #090d14;
+      color: #f8fafc;
     }
-
-    /* Ekran logowania */
-    #loginSection {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      background: #070a0f;
-    }
-    .login-box {
-      width: 100%;
-      max-width: 420px;
-      background: #0e141d;
-      border: 2px solid #0e7490;
-      border-radius: 10px;
-      padding: 22px;
+    .hidden { display: none !important; }
+    .app {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 14px;
       display: grid;
-      gap: 12px;
+      gap: 14px;
     }
-    .login-box h1 {
-      margin: 0;
-      font-size: 20px;
-      color: #eab308;
-    }
-    .login-box p {
-      margin: 0;
-      font-size: 12px;
-      color: #94a3b8;
-    }
-    .login-box label {
-      display: grid;
-      gap: 5px;
-      font-size: 12px;
-      color: #cbd5e1;
-    }
-    .login-box input {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 6px;
-      border: 1px solid #334155;
-      background: #06090e;
-      color: #fff;
-      font-size: 14px;
-    }
-    .login-submit {
-      width: 100%;
-      padding: 11px;
-      border-radius: 6px;
-      border: 1px solid #22d3ee;
-      background: #0e7490;
-      color: #fff;
-      font-weight: 800;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    .login-submit:disabled {
-      opacity: 0.6;
-      cursor: wait;
-    }
-    .login-error {
-      min-height: 18px;
-      font-size: 12px;
-      color: #fca5a5;
-      word-break: break-word;
-    }
-
-    /* Panel motorniczego SRG-6000P */
-    #driverSection {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 10px;
-      user-select: none;
-    }
-    .srg-frame {
-      width: 100%;
-      max-width: 980px;
-      background: #2b3036;
-      border: 3px solid #475569;
-      border-radius: 16px;
-      padding: 10px 14px 14px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
-    }
-    .srg-top-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      font-weight: 800;
-      color: #cbd5e1;
-      letter-spacing: 0.08em;
-      margin-bottom: 6px;
-      padding: 0 4px;
-    }
-    .srg-screen {
-      background: #040507;
-      border: 3px solid #111827;
-      display: grid;
-      grid-template-columns: 74px 1fr;
-      min-height: 510px;
-    }
-
-    /* Lewa belka ikon */
-    .rail {
-      background: #07090d;
-      border-right: 2px solid #1e293b;
-      display: grid;
-      grid-template-rows: repeat(8, 1fr);
-      gap: 4px;
-      padding: 4px;
-    }
-    .rail-btn {
-      border: 1px solid #1e293b;
-      border-radius: 4px;
-      background: #0b6e84;
-      color: #fff;
-      font-weight: 800;
-      font-size: 12px;
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-    }
-    .rail-btn.warn { background: #b91c1c; font-size: 20px; }
-    .rail-btn.ok { background: #15803d; font-size: 18px; }
-    .rail-btn.mute { background: #991b1b; font-size: 16px; }
-    .rail-btn.menu { background: #0e7490; font-size: 11px; }
-
-    /* Główny ekran */
-    .main-pane {
-      padding: 8px 10px;
-      display: grid;
-      grid-template-rows: auto auto auto 1fr auto auto;
-      gap: 7px;
-    }
-    .header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
-    .dir-title {
-      font-size: 24px;
-      font-weight: 700;
-      color: #e2e8f0;
-      line-height: 1.1;
-    }
-    .clock {
-      font-variant-numeric: tabular-nums;
-      font-size: 42px;
-      font-weight: 800;
-      color: #d4a72c;
-      line-height: 1;
-    }
-    .dest-box {
-      background: #3b3d40;
-      border: 2px solid #6b7280;
-      padding: 7px 14px;
-      font-size: 32px;
-      font-weight: 700;
-      color: #d4a72c;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .line-ip-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-    .line-text {
-      font-size: 24px;
-      font-weight: 700;
-      color: #e2e8f0;
-    }
-    .line-text em {
-      font-style: italic;
-      font-weight: 900;
-      color: #fff;
-    }
-    .ip-badge {
-      background: #140905;
-      border: 2px solid #ea580c;
-      color: #fb923c;
-      padding: 3px 12px;
-      font-size: 22px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-    }
-    .stop-counter {
-      font-size: 24px;
-      font-weight: 700;
-      color: #e2e8f0;
-      font-variant-numeric: tabular-nums;
-    }
-    .curr-banner {
-      background: #0b6b82;
-      border: 2px solid #1696b5;
-      padding: 10px 14px;
-      text-align: center;
-      display: grid;
-      align-content: center;
-      gap: 3px;
-    }
-    .curr-stop-name {
-      font-size: 30px;
-      font-weight: 800;
-      color: #fff;
-      line-height: 1.15;
-    }
-    .curr-stop-sub {
-      font-size: 19px;
-      font-weight: 600;
-      color: #e0f2fe;
-      font-variant-numeric: tabular-nums;
-    }
-    .next-grid {
-      display: grid;
-      grid-template-columns: 230px 1fr;
-      gap: 6px;
-    }
-    .delta-box {
-      background: #0b6b82;
-      border: 2px solid #22d3ee;
-      display: grid;
-      place-items: center;
-      font-size: 38px;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      color: #fff;
-      padding: 4px 8px;
-    }
-    .delta-box.delayed { background: #7c2d12; border-color: #fb923c; color: #ffedd5; }
-    .delta-box.early { background: #1e3a8a; border-color: #60a5fa; color: #dbeafe; }
-
-    .next-stack {
-      display: grid;
-      grid-template-rows: 1fr 1fr;
-      gap: 4px;
-    }
-    .next-row {
-      background: #09586c;
-      border: 1px solid #15809a;
-      padding: 5px 10px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 20px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .next-time { color: #fef08a; }
-
-    .course-drawer {
+    header {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
       align-items: center;
       justify-content: space-between;
-      background: #0b111a;
+      gap: 10px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: #111827;
       border: 1px solid #1e293b;
-      padding: 6px 10px;
+    }
+    header h1 { margin: 0; font-size: 20px; font-weight: 800; }
+    .meta { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+    .mono { font-variant-numeric: tabular-nums; }
+
+    /* Logowanie */
+    .login-card {
+      max-width: 420px;
+      margin: 36px auto;
+      padding: 22px;
+      border-radius: 14px;
+      background: #111827;
+      border: 1px solid #334155;
+      display: grid;
+      gap: 12px;
+    }
+    .login-card label { display: grid; gap: 5px; font-size: 13px; color: #cbd5e1; }
+    input, select, textarea {
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid #334155;
+      background: #090d14;
+      color: #f8fafc;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    button {
+      padding: 10px 13px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    button.primary { background: #2563eb; border-color: #60a5fa; }
+    button.ok { background: #15803d; border-color: #4ade80; }
+    button.warn { background: #9a3412; border-color: #fb923c; }
+
+    /* Siatka kafelków */
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    .tile {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 4px;
+      min-height: 92px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid #334155;
+      background: #111827;
+      color: #f8fafc;
+      text-align: left;
+      text-decoration: none;
+    }
+    .tile strong { font-size: 16px; font-weight: 800; }
+    .tile.active-gps { border-color: #22c55e; background: #0d2818; }
+
+    .tile-logout {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 4px;
+      min-height: 92px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 2px solid #991b1b;
+      background: #2b0d12;
+      color: #fecaca;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+    .tile-logout:hover { background: #3f1119; border-color: #ef4444; }
+    .tile-logout:active { transform: scale(0.98); }
+    .tile-logout-title { font-size: 16px; font-weight: 800; letter-spacing: 0.02em; }
+    .tile-logout-sub { font-size: 12px; color: #fca5a5; word-break: break-all; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      padding: 14px;
+      border-radius: 14px;
+      background: #111827;
+      border: 1px solid #1e293b;
+      display: grid;
+      gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 16px; }
+    #adminMap {
+      height: 410px;
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: #090d14;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .stops-table {
+      display: grid;
+      gap: 6px;
+      max-height: 280px;
+      overflow: auto;
+    }
+    .stop-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: #090d14;
+      border: 1px solid #1e293b;
       font-size: 13px;
     }
-    .course-drawer.is-closed { display: none; }
-    .course-drawer select {
-      background: #111827;
-      color: #facc15;
-      border: 1px solid #0e7490;
-      padding: 5px 8px;
-      font-weight: 700;
-    }
-
-    .cmd-bar {
-      display: grid;
-      grid-template-columns: 1.25fr 68px 76px 76px 68px 1.25fr;
-      gap: 6px;
-      height: 54px;
-    }
-    .cmd-btn {
-      border: 2px solid #22d3ee;
-      border-radius: 4px;
-      background: #0b6b82;
-      color: #fff;
-      font-weight: 800;
-      font-size: 19px;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-    }
-    .cmd-btn.cancel { background: #cbd5e1; border-color: #f8fafc; color: #94a3b8; font-size: 24px; }
-    .cmd-btn.confirm { background: #cbd5e1; border-color: #f8fafc; color: #64748b; font-size: 24px; }
-    .cmd-btn.confirm.ready { background: #15803d; border-color: #4ade80; color: #fff; }
-
-    @media (max-width: 760px) {
-      .srg-screen { grid-template-columns: 52px 1fr; }
-      .clock { font-size: 28px; }
-      .dest-box { font-size: 22px; }
-      .curr-stop-name { font-size: 22px; }
-      .next-grid { grid-template-columns: 120px 1fr; }
-      .delta-box { font-size: 24px; }
-      .cmd-bar { grid-template-columns: repeat(3, 1fr); height: auto; }
-      .cmd-btn { min-height: 46px; font-size: 15px; }
-    }
+    .err { color: #fca5a5; }
+    .ok-txt { color: #86efac; }
   </style>
 </head>
 <body>
-  <section id="loginSection">
-    <form id="loginForm" class="login-box" novalidate>
-      <h1>R&amp;G SRG-6000P — Logowanie</h1>
-      <p>Zaloguj się tym samym kontem, co do panelu administratora.</p>
-      <label>
-        E-mail
-        <input id="emailInput" type="email" autocomplete="username" required placeholder="motorniczy@domena.pl" />
-      </label>
-      <label>
-        Hasło
-        <input id="passwordInput" type="password" autocomplete="current-password" required placeholder="••••••••" />
-      </label>
-      <button id="loginSubmit" class="login-submit" type="submit">Zaloguj do sterownika</button>
-      <div id="loginError" class="login-error" role="alert"></div>
-    </form>
-  </section>
+  <!-- Logowanie -->
+  <form id="loginView" class="login-card" novalidate>
+    <h1 style="margin:0;font-size:20px;">Panel admina — logowanie</h1>
+    <div class="meta">Te same dane co do sterownika i udostępniania lokalizacji.</div>
+    <label>E-mail
+      <input id="emailInput" type="email" autocomplete="username" required placeholder="admin@domena.pl" />
+    </label>
+    <label>Hasło
+      <input id="passwordInput" type="password" autocomplete="current-password" required placeholder="••••••••" />
+    </label>
+    <button id="loginBtn" class="primary" type="submit">Zaloguj się</button>
+    <div id="loginMsg" class="meta err" role="alert"></div>
+  </form>
 
-  <main id="driverSection" style="display: none;">
-    <div class="srg-frame">
-      <div class="srg-top-label">
-        <span>&#9650; R&amp;G</span>
-        <span>SRG-6000P</span>
+  <!-- Panel główny -->
+  <div id="adminView" class="app" style="display: none;">
+    <header>
+      <div>
+        <h1>Panel admina — Tramwaj Łódź</h1>
+        <div id="sessionMeta" class="meta">Zalogowano</div>
+      </div>
+      <div id="gpsReadout" class="meta mono">GPS: OFF · korekta: 0 s</div>
+    </header>
+
+    <section class="tiles">
+      <button id="gpsTile" class="tile" type="button">
+        <strong id="gpsTileTitle">Start GPS</strong>
+        <span id="gpsTileSub" class="meta">Udostępniaj lokalizację do Firebase</span>
+      </button>
+
+      <a class="tile" href="./index.html" target="_blank">
+        <strong>Widok pasażera</strong>
+        <span class="meta">Otwórz index.html</span>
+      </a>
+
+      <a class="tile" href="./driver.html" target="_blank">
+        <strong>Sterownik SRG-6000P</strong>
+        <span class="meta">Otwórz driver.html</span>
+      </a>
+
+      <button id="adminLogoutTile" class="tile-logout" type="button" hidden>
+        <span class="tile-logout-title">Wyloguj</span>
+        <span id="adminLogoutEmail" class="tile-logout-sub">Zakończ sesję</span>
+      </button>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h2>Mapa przystanków — Łódź (kliknij, aby pobrać współrzędne)</h2>
+          <button id="pickModeBtn" class="primary" type="button">Tryb pinezki: ON</button>
+        </div>
+        <div id="adminMap"></div>
+        <div id="mapStatus" class="meta">Zakres ograniczony do Łodzi. Kliknij na mapie, aby ustawić lat/lng.</div>
       </div>
 
-      <div class="srg-screen">
-        <aside class="rail">
-          <button id="railCourse" class="rail-btn" type="button" title="Kurs">Kurs</button>
-          <button class="rail-btn" type="button" title="Łączność">&#128241;</button>
-          <button class="rail-btn" type="button" title="Kasownik">&#128424;</button>
-          <button class="rail-btn warn" type="button" title="Alarm">!</button>
-          <button class="rail-btn" type="button" title="Kamery">&#127909;</button>
-          <button class="rail-btn ok" type="button" title="Rozmowa">&#128222;</button>
-          <button class="rail-btn mute" type="button" title="Zapowiedzi">&#128263;</button>
-          <button id="railMenu" class="rail-btn menu" type="button" title="Wybór kursu">&#9776; MENU</button>
-        </aside>
-
-        <section class="main-pane">
-          <div class="header-row">
-            <div class="dir-title">Kierunek:</div>
-            <div id="clockBox" class="clock">--:--:--</div>
-          </div>
-
-          <div id="destBox" class="dest-box">—</div>
-
-          <div class="line-ip-row">
-            <div class="line-text">Linia: <em id="lineVal">T01/</em></div>
-            <div id="ipBadge" class="ip-badge">IP[09]:1</div>
-          </div>
-
-          <div id="stopCounter" class="stop-counter">Przystanek: 0/0</div>
-
-          <div class="curr-banner">
-            <div id="currName" class="curr-stop-name">—</div>
-            <div id="currSub" class="curr-stop-sub">—</div>
-          </div>
-
-          <div class="next-grid">
-            <div id="deltaBox" class="delta-box">00:00</div>
-            <div class="next-stack">
-              <div id="nextRow1" class="next-row">—</div>
-              <div id="nextRow2" class="next-row">—</div>
-            </div>
-          </div>
-
-          <div id="courseDrawer" class="course-drawer is-closed">
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <span>Kurs:</span>
-              <select id="courseSelect"></select>
-              <span id="modeBadge" style="color:#38bdf8;font-weight:800;">AUTO</span>
-            </div>
-            <div id="telemetryMeta" style="color:#94a3b8;">GPS: OFF · korekta: 0 s</div>
-          </div>
-
-          <div class="cmd-bar">
-            <button id="changeCourseBtn" class="cmd-btn" type="button">Zmień Kurs</button>
-            <button id="prevBtn" class="cmd-btn" type="button">&#9664;</button>
-            <button id="autoBtn" class="cmd-btn cancel" type="button" title="Powrót do AUTO">&#10005;</button>
-            <button id="confirmBtn" class="cmd-btn confirm" type="button" title="Zatwierdź wybór">&#10003;</button>
-            <button id="nextBtn" class="cmd-btn" type="button">&#9654;</button>
-            <button id="logoutBtn" class="cmd-btn" type="button">Wymelduj</button>
-          </div>
-        </section>
+      <div class="card">
+        <h2>Pinezka przystanku (widoczna w trybie admina)</h2>
+        <label style="display:grid;gap:4px;font-size:13px;">
+          Nazwa przystanku
+          <input id="stopNameInput" type="text" placeholder="np. Piotrkowska Centrum" />
+        </label>
+        <div class="row">
+          <label style="flex:1;display:grid;gap:4px;font-size:13px;">
+            Szerokość (lat)
+            <input id="stopLatInput" type="number" step="0.000001" placeholder="51.759200" />
+          </label>
+          <label style="flex:1;display:grid;gap:4px;font-size:13px;">
+            Długość (lng)
+            <input id="stopLngInput" type="number" step="0.000001" placeholder="19.456000" />
+          </label>
+        </div>
+        <label style="display:grid;gap:4px;font-size:13px;">
+          Tolerancja (sekundy)
+          <input id="stopTolInput" type="number" min="0" max="600" value="30" />
+        </label>
+        <div class="row">
+          <button id="saveStopBtn" class="ok" type="button">Zapisz pinezkę</button>
+          <button id="clearStopFormBtn" type="button">Wyczyść</button>
+        </div>
+        <div id="stopMsg" class="meta"></div>
+        <div id="stopsList" class="stops-table"></div>
       </div>
-    </div>
-  </main>
+    </section>
 
+    <section class="grid-2">
+      <div class="card">
+        <h2>Korekta opóźnienia (delaySec)</h2>
+        <div class="row">
+          <button id="delayMinus30" type="button">-30 s</button>
+          <button id="delayZero" type="button">0 s</button>
+          <button id="delayPlus30" class="warn" type="button">+30 s</button>
+          <button id="delayPlus60" class="warn" type="button">+60 s</button>
+        </div>
+        <div id="delayMsg" class="meta">Bieżąca korekta: 0 s</div>
+      </div>
+
+      <div class="card">
+        <h2>Rozkład w Firebase (JSON pod węzłem <code>schedule</code>)</h2>
+        <textarea id="scheduleJson" rows="6" spellcheck="false"></textarea>
+        <div class="row">
+          <button id="saveScheduleBtn" class="primary" type="button">Zapisz rozkład</button>
+          <span id="scheduleMsg" class="meta"></span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import {
@@ -421,3 +287,105 @@
     import {
       getDatabase,
       ref,
+      set,
+      update,
+      remove,
+      onValue
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyByGJsDmrByuym_LF_1kD_O6BdNM1wrs60",
+      authDomain: "lokalizacja-tramwaju-sanok.firebaseapp.com",
+      databaseURL: "https://lokalizacja-tramwaju-sanok-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "lokalizacja-tramwaju-sanok",
+      storageBucket: "lokalizacja-tramwaju-sanok.firebasestorage.app",
+      messagingSenderId: "711623472858",
+      appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
+    };
+
+    const LODZ_CENTER = [51.7592, 19.456];
+    const LODZ_BOUNDS = typeof window.L !== "undefined"
+      ? L.latLngBounds([51.65, 19.25], [51.86, 19.68])
+      : null;
+
+    const DEFAULT_SCHEDULE = {
+      directions: {
+        to_center: {
+          label: "Łódź Fabryczna",
+          line: "T01/",
+          departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
+          stops: ["Pl. Wolności", "Piotrkowska Centrum", "Łódź Fabryczna"]
+        }
+      }
+    };
+
+    const loginSection = document.getElementById("loginView");
+    const adminSection = document.getElementById("adminView");
+    const loginMsg = document.getElementById("loginMsg");
+    const logoutTile = document.getElementById("adminLogoutTile");
+    const logoutEmail = document.getElementById("adminLogoutEmail");
+
+    const gpsTile = document.getElementById("gpsTile");
+    const gpsTileTitle = document.getElementById("gpsTileTitle");
+    const gpsTileSub = document.getElementById("gpsTileSub");
+    const gpsReadout = document.getElementById("gpsReadout");
+
+    function setAdminLoggedIn(isLoggedIn) {
+      loginSection.style.display = isLoggedIn ? "none" : "grid";
+      adminSection.style.display = isLoggedIn ? "grid" : "none";
+      logoutTile.hidden = !isLoggedIn;
+    }
+
+    let app = null;
+    let auth = null;
+    let db = null;
+
+    try {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getDatabase(app);
+    } catch (err) {
+      console.error("Firebase init error:", err);
+      loginMsg.textContent = `Błąd inicjalizacji Firebase: ${err?.message || err}`;
+    }
+
+    let watchId = null;
+    let currentDelaySec = 0;
+    let pickMode = true;
+    let stopsCache = {};
+    let unsubTram = null;
+    let unsubStops = null;
+    let unsubSchedule = null;
+
+    // Mapa admina — wyłącznie zakres Łodzi
+    let map = null;
+    let draftMarker = null;
+    const stopMarkers = typeof window.L !== "undefined" ? L.layerGroup() : null;
+
+    if (typeof window.L !== "undefined") {
+      try {
+        map = L.map("adminMap", {
+          center: LODZ_CENTER,
+          zoom: 13,
+          minZoom: 11,
+          maxZoom: 19,
+          maxBounds: LODZ_BOUNDS,
+          maxBoundsViscosity: 1.0
+        });
+
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap"
+        }).addTo(map);
+
+        stopMarkers.addTo(map);
+
+        map.on("click", (e) => {
+          if (!pickMode) return;
+          const lat = Number(e.latlng.lat.toFixed(6));
+          const lng = Number(e.latlng.lng.toFixed(6));
+          document.getElementById("stopLatInput").value = lat;
+          document.getElementById("stopLngInput").value = lng;
+          if (!draftMarker) {
+            draftMarker = L.circleMarker([lat, lng], {
+              radius: 9,
