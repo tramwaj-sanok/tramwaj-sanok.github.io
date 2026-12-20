@@ -3,139 +3,132 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tramwaj Łódź — Lokalizacja na żywo</title>
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    crossorigin=""
-  />
+  <title>Tablica pasażera — Tramwaj</title>
   <style>
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       min-height: 100vh;
-      background: #070b12;
+      background: #070b11;
       color: #f8fafc;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
-
-    .page {
-      max-width: 1360px;
+    .wrap {
+      max-width: 900px;
       margin: 0 auto;
-      padding: 14px;
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+    .board {
+      background: #071913;
+      border: 2px solid #10b981;
+      border-radius: 16px;
+      padding: 20px;
       display: grid;
       gap: 12px;
     }
-
-    header {
+    .top-row {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: baseline;
       gap: 12px;
+      border-bottom: 1px solid rgba(16, 185, 129, 0.35);
+      padding-bottom: 10px;
     }
-    header h1 { margin: 0; font-size: 20px; font-weight: 800; }
-    .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .line-dir {
+      font-size: clamp(22px, 4vw, 34px);
+      font-weight: 800;
+      color: #a7f3d0;
+    }
+    .clock {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: clamp(20px, 3.4vw, 28px);
+      font-weight: 800;
+      color: #6ee7b7;
+      white-space: nowrap;
+    }
+    .current-stop {
+      font-size: clamp(18px, 3vw, 26px);
+      font-weight: 700;
+      color: #ecfdf5;
+    }
+    .status-line {
+      font-size: 14px;
+      color: #6ee7b7;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
 
-    #map {
-      width: 100%;
-      height: 56vh;
-      min-height: 360px;
+    .upcoming-box {
+      background: #111827;
+      border: 1px solid #1e293b;
       border-radius: 14px;
-      overflow: hidden;
-      border: 1px solid #1e293b;
-    }
-
-    .status-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
-    @media (max-width: 780px) {
-      .status-grid { grid-template-columns: 1fr; }
-    }
-    .card {
-      background: #0d1420;
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      padding: 12px 14px;
-      display: grid;
-      gap: 4px;
-    }
-    .card-label { font-size: 12px; color: #94a3b8; }
-    .card-value { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
-
-    .schedule-box {
-      background: #0d1420;
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      padding: 14px;
+      padding: 14px 16px;
       display: grid;
       gap: 10px;
     }
-    .schedule-head {
+    .upcoming-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      font-weight: 800;
+    }
+    .stops-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 6px;
+    }
+    .stop-item {
       display: flex;
-      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-    }
-    .schedule-head h2 { margin: 0; font-size: 16px; font-weight: 800; }
-    .schedule-meta { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
-
-    .courses-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .course-pill {
-      padding: 8px 12px;
+      gap: 12px;
+      padding: 10px 12px;
       border-radius: 10px;
-      background: #091322;
-      border: 1px solid #0e7490;
-      display: grid;
-      gap: 2px;
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
+      background: #090d14;
+      border: 1px solid #1e293b;
+      font-size: 15px;
     }
-    .course-pill strong { color: #38bdf8; font-size: 13px; }
+    .stop-item.next-up {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.12);
+      font-weight: 700;
+      color: #ecfdf5;
+    }
+    .stop-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #6ee7b7;
+      white-space: nowrap;
+    }
+    .empty-msg {
+      color: #94a3b8;
+      font-size: 14px;
+      padding: 6px 2px;
+    }
   </style>
 </head>
 <body>
-  <div class="page">
-    <header>
-      <div>
-        <h1>Tramwaj Łódź — Lokalizacja na żywo</h1>
-        <div id="headerSub" class="sub">--:--:-- · Brak aktywnego GPS</div>
+  <div class="wrap">
+    <section class="board" aria-live="polite">
+      <div class="top-row">
+        <div id="lineDirection" class="line-dir">BRAK KURSU</div>
+        <div id="clock" class="clock">--:--:--</div>
       </div>
-    </header>
-
-    <div id="map"></div>
-
-    <section class="status-grid">
-      <div class="card">
-        <div class="card-label">Bieżący kurs</div>
-        <div id="currentCourseVal" class="card-value">BRAK KURSU</div>
-      </div>
-      <div class="card">
-        <div class="card-label">Najbliższy / aktualny przystanek</div>
-        <div id="currentStopVal" class="card-value">—</div>
-      </div>
-      <div class="card">
-        <div class="card-label">Status i odchyłka</div>
-        <div id="statusDelayVal" class="card-value">OFF · 00:00 · BRAK KURSU</div>
-      </div>
+      <div id="currentStop" class="current-stop">—</div>
+      <div id="statusText" class="status-line">Oczekiwanie na dane z tramwaju…</div>
     </section>
 
-    <section class="schedule-box">
-      <div class="schedule-head">
-        <h2>Rozkład jazdy</h2>
-        <div id="scheduleSummary" class="schedule-meta">Brak aktywnego kursu</div>
-      </div>
-      <div id="coursesRow" class="courses-row"></div>
+    <section id="upcomingStopsBox" class="upcoming-box">
+      <div class="upcoming-title">Następne przystanki</div>
+      <ul id="upcomingStopsList" class="stops-list">
+        <li class="empty-msg">Brak aktywnego kursu.</li>
+      </ul>
     </section>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
@@ -150,53 +143,20 @@
       appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
     };
 
-    const LODZ_BOUNDS = [[51.65, 19.25], [51.86, 19.68]];
-    const LODZ_CENTER = [51.7592, 19.456];
     const STOP_STEP_SEC = 30;
     const DWELL_STEP_SEC = 30;
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    const map = L.map("map", {
-      center: LODZ_CENTER,
-      zoom: 12,
-      minZoom: 11,
-      maxBounds: LODZ_BOUNDS,
-      maxBoundsViscosity: 1.0
-    });
+    const lineDirectionEl = document.getElementById("lineDirection");
+    const clockEl = document.getElementById("clock");
+    const currentStopEl = document.getElementById("currentStop");
+    const statusTextEl = document.getElementById("statusText");
+    const upcomingListEl = document.getElementById("upcomingStopsList");
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap"
-    }).addTo(map);
-
-    let tramMarker = null;
-    let routeLine = null;
-    let stopMarkers = [];
-    let latestTram = {};
-    let directionsMap = {};
-    let stopsMap = {};
-
-    function isInLodz(lat, lng) {
-      return typeof lat === "number" && typeof lng === "number" &&
-        Number.isFinite(lat) && Number.isFinite(lng) &&
-        lat >= LODZ_BOUNDS[0][0] && lat <= LODZ_BOUNDS[1][0] &&
-        lng >= LODZ_BOUNDS[0][1] && lng <= LODZ_BOUNDS[1][1];
-    }
-
-    function resolvePassengerLine(d) {
-      const pax = String(d?.passengerLine || "").trim();
-      if (pax) return pax;
-      const code = String(d?.lineCode || d?.line || "").trim();
-      return code === "1" ? "0/1" : code;
-    }
-
-    function isCourseLoggedIn(d = {}) {
-      if (d.courseActive === false) return false;
-      const hasDirection = Boolean(String(d.activeDirectionKey || "").trim());
-      const hasLine = Boolean(String(d.lineCode || d.passengerLine || d.line || "").trim());
-      return d.active === true || hasDirection || hasLine;
-    }
+    let scheduleVal = null;
+    let tramState = {};
 
     function toSec(hms) {
       const [h = 0, m = 0, s = 0] = String(hms || "0:0:0").split(":").map(Number);
@@ -212,159 +172,152 @@
       ].join(":");
     }
 
-    function formatSignedMmSs(sec) {
-      const sign = sec < 0 ? "-" : "+";
-      const abs = Math.abs(Math.round(sec));
-      const m = String(Math.floor(abs / 60)).padStart(2, "0");
-      const s = String(abs % 60).padStart(2, "0");
-      return `${sign}${m}:${s}`;
+    function resolvePassengerLine(dir) {
+      const explicit = String(dir?.passengerLine || "").trim();
+      if (explicit) return explicit;
+      const code = String(dir?.line || "").trim();
+      return code === "1" ? "0/1" : code;
     }
 
-    function findStopCoords(name) {
-      const target = String(name || "").trim().toLowerCase();
-      for (const s of Object.values(stopsMap || {})) {
-        if (s && isInLodz(s.lat, s.lng) && String(s.name || "").trim().toLowerCase() === target) {
-          return [s.lat, s.lng];
+    function buildCourses(rawSchedule) {
+      const dirsObj = rawSchedule?.directions && typeof rawSchedule.directions === "object"
+        ? rawSchedule.directions
+        : rawSchedule;
+      const courses = [];
+      Object.entries(dirsObj || {}).forEach(([key, dir]) => {
+        if (!dir || typeof dir !== "object") return;
+        const deps = Array.isArray(dir.departures)
+          ? dir.departures.filter(Boolean)
+          : dir.departures ? Object.values(dir.departures).filter(Boolean) : [];
+        const stops = Array.isArray(dir.stops)
+          ? dir.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
+          : [];
+        const lineCode = String(dir.line || "").trim();
+        const passengerLine = resolvePassengerLine(dir);
+        const label = String(dir.label || key).trim();
+        const entries = deps.length ? deps : ["00:00:00"];
+
+        entries.forEach((depStr) => {
+          const startSec = toSec(depStr);
+          const stopTimes = stops.map((name, idx) => ({
+            name,
+            schedSec: startSec + idx * (STOP_STEP_SEC + DWELL_STEP_SEC) + DWELL_STEP_SEC
+          }));
+          courses.push({
+            directionKey: key,
+            lineCode,
+            passengerLine,
+            label,
+            depStr,
+            startSec,
+            stops: stopTimes
+          });
+        });
+      });
+      return courses.sort((a, b) => a.startSec - b.startSec);
+    }
+
+    function findActiveCourse(courses, tram, nowSec) {
+      if (!courses.length) return null;
+      if (tram.activeDirectionKey) {
+        const byKey = courses.filter((c) => c.directionKey === tram.activeDirectionKey);
+        if (byKey.length) {
+          const nearest = byKey.reduce((best, c) =>
+            Math.abs(c.startSec - nowSec) < Math.abs(best.startSec - nowSec) ? c : best
+          );
+          return nearest;
+        }
+      }
+      const targetLine = String(tram.passengerLine || tram.lineCode || "").trim();
+      if (targetLine) {
+        const byLine = courses.filter(
+          (c) => c.passengerLine === targetLine || c.lineCode === targetLine
+        );
+        if (byLine.length) {
+          return byLine.reduce((best, c) =>
+            Math.abs(c.startSec - nowSec) < Math.abs(best.startSec - nowSec) ? c : best
+          );
         }
       }
       return null;
     }
 
-    function clearGeometry() {
-      stopMarkers.forEach((m) => map.removeLayer(m));
-      stopMarkers = [];
-      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
-      if (tramMarker) { map.removeLayer(tramMarker); tramMarker = null; }
-    }
-
-    function drawGeometry(stops) {
-      stopMarkers.forEach((m) => map.removeLayer(m));
-      stopMarkers = [];
-      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
-
-      const pts = [];
-      stops.forEach((name, i) => {
-        const c = findStopCoords(name);
-        if (!c) return;
-        pts.push(c);
-        const m = L.circleMarker(c, {
-          radius: 5,
-          color: "#94a3b8",
-          fillColor: "#0f172a",
-          fillOpacity: 1,
-          weight: 2
-        }).addTo(map).bindTooltip(`${i + 1}. ${name}`);
-        stopMarkers.push(m);
-      });
-      if (pts.length >= 2) {
-        routeLine = L.polyline(pts, { color: "#22d3ee", weight: 3, opacity: 0.7 }).addTo(map);
-      }
-    }
-
-    function renderLoggedOutCourse(nowSec) {
-      clearGeometry();
-      document.getElementById("headerSub").textContent = `${fromSec(nowSec)} · Brak aktywnego GPS`;
-      document.getElementById("currentCourseVal").textContent = "BRAK KURSU";
-      document.getElementById("currentStopVal").textContent = "—";
-      document.getElementById("statusDelayVal").textContent = "OFF · 00:00 · BRAK KURSU";
-      document.getElementById("scheduleSummary").textContent = "Brak aktywnego kursu";
-      document.getElementById("coursesRow").innerHTML = "";
-    }
-
-    function render() {
+    function renderBoard() {
       const now = new Date();
       const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-      const d = latestTram || {};
+      clockEl.textContent = fromSec(nowSec);
 
-      if (!isCourseLoggedIn(d)) {
-        renderLoggedOutCourse(nowSec);
+      const d = tramState || {};
+      const courseInactive = d.courseLoggedOut === true || d.courseActive === false;
+
+      if (courseInactive) {
+        lineDirectionEl.textContent = "BRAK KURSU";
+        currentStopEl.textContent = "Tramwaj poza kursem";
+        statusTextEl.textContent = "Brak aktywnego rozkładu";
+        upcomingListEl.innerHTML = '<li class="empty-msg">Brak kolejnych przystanków.</li>';
+        return;
+      }
+
+      const courses = buildCourses(scheduleVal || {});
+      const course = findActiveCourse(courses, d, nowSec);
+      const lineLabel = d.passengerLine || d.lineCode || course?.passengerLine || course?.lineCode || "—";
+      const dirLabel = d.directionLabel || course?.label || "—";
+
+      lineDirectionEl.textContent = `Linia ${lineLabel} · ${dirLabel}`;
+      currentStopEl.textContent = d.stopName ? `Przystanek: ${d.stopName}` : "Oczekiwanie na przystanek…";
+      statusTextEl.textContent = d.statusText || "W trasie";
+
+      if (!course || !course.stops.length) {
+        upcomingListEl.innerHTML = '<li class="empty-msg">Brak przystanków w rozkładzie dla tego kursu.</li>';
         return;
       }
 
       const delaySec = typeof d.delaySec === "number" ? d.delaySec : 0;
-      const paxLine = resolvePassengerLine(d) || "—";
-      const activeKey = d.activeDirectionKey;
-      const activeDir = activeKey && directionsMap[activeKey] ? directionsMap[activeKey] : null;
-      const dirLabel = String(d.directionLabel || activeDir?.label || "—").trim();
+      const targetName = String(d.stopName || "").trim().toLowerCase();
 
-      const gpsActive = isInLodz(d.lat, d.lng) && d.active !== false;
-      document.getElementById("headerSub").textContent =
-        `${fromSec(nowSec)} · ${gpsActive ? "GPS aktywny" : "Brak aktywnego GPS"}`;
-
-      if (gpsActive) {
-        if (!tramMarker) {
-          tramMarker = L.circleMarker([d.lat, d.lng], {
-            radius: 10,
-            color: "#ffffff",
-            weight: 2,
-            fillColor: "#06b6d4",
-            fillOpacity: 0.95
-          }).addTo(map);
-        } else {
-          tramMarker.setLatLng([d.lat, d.lng]);
-        }
-        tramMarker.bindPopup(`<strong>Linia ${paxLine}</strong> · ${dirLabel}`);
-      } else if (tramMarker) {
-        map.removeLayer(tramMarker);
-        tramMarker = null;
+      let currentIdx = -1;
+      if (targetName) {
+        currentIdx = course.stops.findIndex((s) => s.name.trim().toLowerCase() === targetName);
+      }
+      if (currentIdx === -1) {
+        currentIdx = course.stops.findIndex((s) => nowSec <= s.schedSec + delaySec + 15);
+        if (currentIdx === -1) currentIdx = course.stops.length - 1;
       }
 
-      document.getElementById("currentCourseVal").textContent = `${paxLine} · ${dirLabel}`;
+      const departedNow = d.stopDeparted === true || d.stopPhase === "departed";
+      const startListIdx = departedNow ? currentIdx + 1 : currentIdx;
+      const remaining = course.stops.slice(Math.max(0, startListIdx));
 
-      const stateTag = delaySec > 5 ? "OPÓŹNIONY" : (delaySec < -5 ? "PRZYSPIESZONY" : "PLANOWY");
-      document.getElementById("statusDelayVal").textContent =
-        `${gpsActive ? "LIVE" : "OFF"} · ${formatSignedMmSs(delaySec)} · ${stateTag}`;
-
-      const stops = Array.isArray(activeDir?.stops)
-        ? activeDir.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
-        : [];
-      drawGeometry(stops);
-
-      const deps = Array.isArray(activeDir?.departures) ? [...activeDir.departures].filter(Boolean).sort() : [];
-      const startSec = deps.length ? toSec(deps[0]) : 0;
-      const stopTimes = stops.map((name, idx) => ({
-        name,
-        schedSec: startSec + idx * (STOP_STEP_SEC + DWELL_STEP_SEC) + DWELL_STEP_SEC
-      }));
-
-      let curIdx = stopTimes.findIndex((s) => nowSec <= s.schedSec + delaySec);
-      if (curIdx === -1 && stopTimes.length) curIdx = stopTimes.length - 1;
-
-      const curStop = stopTimes[curIdx];
-      document.getElementById("currentStopVal").textContent = curStop
-        ? `${curIdx + 1}/${stopTimes.length} · ${curStop.name}`
-        : "—";
-
-      const endSec = stopTimes.length ? stopTimes[stopTimes.length - 1].schedSec : startSec;
-      const nextDepSec = curStop ? curStop.schedSec + delaySec : startSec;
-      document.getElementById("scheduleSummary").textContent =
-        `Kurs ${fromSec(startSec)}–${fromSec(endSec)} · odjazd przystanku: ${fromSec(nextDepSec)}`;
-
-      if (!activeDir) {
-        document.getElementById("coursesRow").innerHTML = "";
+      if (!remaining.length) {
+        upcomingListEl.innerHTML = '<li class="empty-msg">Koniec trasy — brak kolejnych przystanków.</li>';
         return;
       }
 
-      const line = resolvePassengerLine(activeDir) || activeDir.line || "—";
-      const lbl = activeDir.label || activeKey;
-      const pills = deps.length
-        ? deps.map((t) => {
-            const s = toSec(t);
-            return `<div class="course-pill"><strong>${fromSec(s)} → ${fromSec(s + Math.max(60, stops.length * 60))}</strong><span>${line} ${lbl}</span></div>`;
-          })
-        : [`<div class="course-pill"><strong>${line} ${lbl}</strong><span>${activeKey}</span></div>`];
-      document.getElementById("coursesRow").innerHTML = pills.join("");
+      upcomingListEl.innerHTML = remaining
+        .map((stop, idx) => {
+          const etaSec = stop.schedSec + delaySec;
+          const badge = idx === 0 && departedNow ? "Następny" : idx === 0 ? "Bieżący / najbliższy" : `+${idx}`;
+          return `
+            <li class="stop-item ${idx === 0 ? "next-up" : ""}">
+              <span>${idx + 1}. ${stop.name} <small style="color:#94a3b8;font-weight:400;">(${badge})</small></span>
+              <span class="stop-time">${fromSec(etaSec)}</span>
+            </li>
+          `;
+        })
+        .join("");
     }
 
-    onValue(ref(db, "tram"), (snap) => { latestTram = snap.val() || {}; render(); });
     onValue(ref(db, "schedule"), (snap) => {
-      const val = snap.val() || {};
-      directionsMap = val.directions && typeof val.directions === "object" ? val.directions : {};
-      render();
+      scheduleVal = snap.val() || {};
+      renderBoard();
     });
-    onValue(ref(db, "stops"), (snap) => { stopsMap = snap.val() || {}; render(); });
 
-    setInterval(render, 1000);
+    onValue(ref(db, "tram"), (snap) => {
+      tramState = snap.val() || {};
+      renderBoard();
+    });
+
+    setInterval(renderBoard, 1000);
   </script>
 </body>
 </html>
