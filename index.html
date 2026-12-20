@@ -307,7 +307,15 @@
     let hasCenteredOnTram = false;
     let stopsCache = {};
     let scheduleCache = EMPTY_SCHEDULE;
-    let tramState = { active: false, lat: null, lng: null, delaySec: 0 };
+    let tramState = {
+      active: false,
+      lat: null,
+      lng: null,
+      delaySec: 0,
+      activeDirectionKey: null,
+      passengerLine: null,
+      directionLabel: null
+    };
 
     function syncMapSize(fitIfIdle = false) {
       if (!map) return;
@@ -357,6 +365,13 @@
       const sign = sec > 0 ? "+" : sec < 0 ? "-" : "";
       const abs = Math.abs(Math.round(sec));
       return `${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+    }
+
+    function resolvePassengerLine(dir, fallbackCode = "") {
+      const explicit = String(dir?.passengerLine || "").trim();
+      if (explicit) return explicit;
+      const code = String(dir?.line || fallbackCode || "").trim();
+      return code === "1" ? "0/1" : code;
     }
 
     function renderStops() {
@@ -434,6 +449,8 @@
         const stops = Array.isArray(dir.stops)
           ? dir.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
           : [];
+        const lineCode = String(dir.line || "").trim();
+        const passengerLine = resolvePassengerLine(dir, lineCode);
 
         deps.forEach((start) => {
           const startSec = toSec(start);
@@ -444,7 +461,8 @@
           const endSec = stopTimes.length ? stopTimes[stopTimes.length - 1].dep : startSec + 60;
           list.push({
             key,
-            line: dir.line || "",
+            line: lineCode,
+            passengerLine,
             label: dir.label || key,
             startSec,
             endSec,
@@ -464,7 +482,15 @@
         `${fromSec(nowSec)} · ${tramState.active ? "Sygnał GPS aktywny" : "Brak aktywnego GPS"}`;
 
       const courses = buildCoursesList();
+      const activeDir = tramState.activeDirectionKey
+        ? scheduleCache?.directions?.[tramState.activeDirectionKey]
+        : null;
+
       const currentCourse =
+        (tramState.activeDirectionKey
+          ? courses.find((c) => c.key === tramState.activeDirectionKey && nowSec >= c.startSec && nowSec <= c.endSec) ||
+            courses.find((c) => c.key === tramState.activeDirectionKey)
+          : null) ||
         courses.find((c) => nowSec >= c.startSec && nowSec <= c.endSec) ||
         courses.find((c) => nowSec < c.startSec) ||
         null;
@@ -477,17 +503,27 @@
         ? findNearestStopByCoords(tramState.lat, tramState.lng)
         : null;
 
+      const paxLine =
+        String(tramState.passengerLine || "").trim() ||
+        resolvePassengerLine(activeDir, currentCourse?.line || "");
+      const paxLabel =
+        String(tramState.directionLabel || "").trim() ||
+        currentCourse?.label ||
+        "";
+
       if (!courses.length) {
-        document.getElementById("routeInfo").textContent = "Brak aktywnego rozkładu";
+        document.getElementById("routeInfo").textContent =
+          [paxLine, paxLabel].filter(Boolean).join(" · ") || "Brak aktywnego rozkładu";
         document.getElementById("stopInfo").textContent =
           nearestPin && nearestPin.dist <= 180
             ? `${nearestPin.name} (${Math.round(nearestPin.dist)} m)`
             : "—";
-        timetableMeta.textContent = "Dodaj kursy w panelu admina (schedule)";
+        timetableMeta.textContent = "Dodaj kursy w edytorze rozkładu (schedule)";
         coursesGrid.innerHTML = '<div class="sub">Brak zdefiniowanych kursów.</div>';
         stopsStrip.innerHTML = "";
       } else if (!currentCourse) {
-        document.getElementById("routeInfo").textContent = "Koniec dzisiejszych kursów";
+        document.getElementById("routeInfo").textContent =
+          [paxLine, paxLabel].filter(Boolean).join(" · ") || "Koniec dzisiejszych kursów";
         document.getElementById("stopInfo").textContent =
           nearestPin && nearestPin.dist <= 180
             ? `${nearestPin.name} (${Math.round(nearestPin.dist)} m)`
@@ -496,13 +532,14 @@
         coursesGrid.innerHTML = courses.map((c) => `
           <div class="course-pill">
             <span class="time mono">${fromSec(c.startSec)} → ${fromSec(c.endSec)}</span>
-            <span>${[c.line, c.label].filter(Boolean).join(" ")}</span>
+            <span>${[c.passengerLine || c.line, c.label].filter(Boolean).join(" ")}</span>
           </div>
         `).join("");
         stopsStrip.innerHTML = "";
       } else {
         document.getElementById("routeInfo").textContent =
-          [currentCourse.line, currentCourse.label].filter(Boolean).join(" · ") || "Kurs";
+          [paxLine || currentCourse.passengerLine || currentCourse.line, paxLabel || currentCourse.label]
+            .filter(Boolean).join(" · ") || "Kurs";
 
         let stopIdx = currentCourse.stops.findIndex((s) => nowSec <= s.dep + delay);
         if (stopIdx === -1) stopIdx = Math.max(0, currentCourse.stops.length - 1);
@@ -531,7 +568,7 @@
           return `
             <div class="course-pill ${isCur ? "is-current" : ""}">
               <span class="time mono">${fromSec(c.startSec)} → ${fromSec(c.endSec)}</span>
-              <span>${[c.line, c.label].filter(Boolean).join(" ")}</span>
+              <span>${[c.passengerLine || c.line, c.label].filter(Boolean).join(" ")}</span>
             </div>
           `;
         }).join("");
@@ -603,7 +640,10 @@
           active: Boolean(d.active),
           lat: typeof d.lat === "number" ? d.lat : null,
           lng: typeof d.lng === "number" ? d.lng : null,
-          delaySec: typeof d.delaySec === "number" ? d.delaySec : 0
+          delaySec: typeof d.delaySec === "number" ? d.delaySec : 0,
+          activeDirectionKey: d.activeDirectionKey || null,
+          passengerLine: d.passengerLine || null,
+          directionLabel: d.directionLabel || null
         };
         if (d.active && isInLodz(d.lat, d.lng)) {
           focusTram(d.lat, d.lng, !hasCenteredOnTram);
