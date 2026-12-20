@@ -179,7 +179,7 @@
 
         <div class="row">
           <button id="saveMetaBtn" class="ok" type="button">Zapisz dane trasy</button>
-          <button id="deleteRouteBtn" class="danger" type="button">Usuń trasę</button>
+          <button id="deleteRouteBtn" class="danger" type="button">Usuń trasę na zawsze</button>
           <span id="saveStatus" class="muted"></span>
         </div>
 
@@ -216,6 +216,7 @@
     const loginBtn = document.getElementById("loginBtn");
     const loginError = document.getElementById("loginError");
     const saveStatus = document.getElementById("saveStatus");
+    const deleteRouteBtn = document.getElementById("deleteRouteBtn");
 
     let directions = {};
     let activeKey = "";
@@ -488,10 +489,10 @@
 
     function updateJsonPreview() {
       const key = getCurrentKey();
-      const preview = {
-        ...directions,
-        [key]: buildPayload()
-      };
+      const preview = { ...directions };
+      if (key && (directions[key] || draft.stops.length || document.getElementById("routeLine").value.trim())) {
+        preview[key] = buildPayload();
+      }
       document.getElementById("jsonPreview").value = JSON.stringify(preview, null, 2);
     }
 
@@ -527,12 +528,53 @@
       persistRouteNow("Zapisano dane trasy");
     });
 
-    document.getElementById("deleteRouteBtn").addEventListener("click", async () => {
-      if (!activeKey || !directions[activeKey]) return;
-      await remove(ref(db, `schedule/directions/${activeKey}`));
-      await update(ref(db, "scheduleMeta"), { updatedAt: Date.now() });
-      activeKey = "";
-      saveStatus.innerHTML = '<span class="ok-txt">Usunięto trasę.</span>';
+    deleteRouteBtn.addEventListener("click", async () => {
+      if (!auth.currentUser) return;
+      const targetKey = activeKey || slugKey(document.getElementById("routeKey").value.trim());
+      if (!targetKey) return;
+
+      isSaving = true;
+      deleteRouteBtn.disabled = true;
+      try {
+        await remove(ref(db, `schedule/directions/${targetKey}`));
+        delete directions[targetKey];
+
+        const remainingKeys = Object.keys(directions);
+        const metaSnap = await get(ref(db, "scheduleMeta"));
+        const meta = metaSnap.val() || {};
+        if (meta.lastDirectionKey === targetKey) {
+          await update(ref(db, "scheduleMeta"), {
+            lastDirectionKey: remainingKeys[0] || null,
+            updatedAt: Date.now()
+          });
+        }
+
+        const tramSnap = await get(ref(db, "tram"));
+        const tram = tramSnap.val() || {};
+        if (tram.activeDirectionKey === targetKey) {
+          await update(ref(db, "tram"), {
+            active: false,
+            courseActive: false,
+            lat: null,
+            lng: null,
+            speed: null,
+            activeDirectionKey: null,
+            lineCode: null,
+            directionLabel: null,
+            passengerLine: null,
+            updatedAt: Date.now()
+          });
+        }
+
+        const nextKey = remainingKeys[0] || "";
+        loadDraftFromKey(nextKey);
+        saveStatus.innerHTML = `<span class="ok-txt">Usunięto trasę „${targetKey}” na zawsze.</span>`;
+      } catch (err) {
+        saveStatus.innerHTML = `<span class="err">Błąd usuwania: ${err?.message || err}</span>`;
+      } finally {
+        isSaving = false;
+        deleteRouteBtn.disabled = false;
+      }
     });
 
     loginForm.addEventListener("submit", async (e) => {
