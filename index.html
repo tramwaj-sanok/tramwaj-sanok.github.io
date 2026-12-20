@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tramwaj Sanok — lokalizacja na żywo</title>
+  <title>Tramwaj — lokalizacja na żywo</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     * { box-sizing: border-box; }
@@ -14,7 +14,7 @@
       color: #f3f5f8;
     }
     header {
-      padding: 12px 18px;
+      padding: 14px 18px;
       background: #1a1e26;
       border-bottom: 1px solid #2b3240;
       display: flex;
@@ -23,39 +23,23 @@
       align-items: center;
       justify-content: space-between;
     }
-    .header-left {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-    }
     h1 { margin: 0; font-size: 18px; }
-    .tabs { display: flex; gap: 6px; }
-    .tab-btn {
-      padding: 7px 12px;
-      border-radius: 8px;
-      border: 1px solid #2b3240;
-      background: #141820;
-      color: #cbd5e1;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: #2563eb;
-      border-color: #3b82f6;
-      color: #fff;
-    }
     .badge {
       padding: 5px 10px;
       border-radius: 999px;
       font-size: 13px;
       font-weight: 600;
       background: #2b3240;
+      color: #e2e8f0;
     }
     .badge.live { background: #166534; color: #dcfce7; }
     .badge.off { background: #7f1d1d; color: #fee2e2; }
-    #map { width: 100%; height: 60vh; min-height: 300px; }
+    #map {
+      width: 100%;
+      height: 58vh;
+      min-height: 320px;
+      background: #0f172a;
+    }
     .panel {
       max-width: 960px;
       margin: 16px auto;
@@ -77,19 +61,39 @@
       color: #e2e8f0;
       font-size: 14px;
     }
-    .course-line {
-      margin-top: 10px;
-      padding: 10px 12px;
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      padding: 8px 12px;
       border-radius: 8px;
-      background: #141820;
       border: 1px solid #2b3240;
-      font-size: 14px;
+      background: #141820;
+      color: #cbd5e1;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #fff;
     }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td {
-      padding: 8px 10px;
+      padding: 9px 10px;
       border-bottom: 1px solid #2b3240;
       text-align: left;
+      vertical-align: top;
+    }
+    .stops-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 6px;
     }
     .meta { font-size: 12px; color: #9aa5b4; margin-top: 8px; }
     .hidden { display: none; }
@@ -97,41 +101,48 @@
 </head>
 <body>
   <header>
-    <div class="header-left">
-      <h1>Tramwaj Sanok — na żywo</h1>
-      <nav class="tabs" aria-label="Widoki">
-        <button id="btnMapTab" class="tab-btn active" type="button">Mapa i kurs</button>
-        <button id="btnScheduleTab" class="tab-btn" type="button">Rozkład jazdy</button>
-      </nav>
-    </div>
+    <h1>Tramwaj — na żywo</h1>
     <div id="statusBadge" class="badge off">Poza trasą</div>
   </header>
 
-  <div id="mapView">
-    <div id="map"></div>
-    <div class="panel">
-      <div id="liveCard" class="card">
-        <h2>Bieżący kurs i komunikat</h2>
-        <div id="messageBox" class="notice">Tramwaj jest obecnie poza trasą lub zjechał do zajezdni.</div>
-        <div id="currentCourseBox" class="course-line">Ładowanie kursu...</div>
-        <div id="updatedBox" class="meta">Brak aktywnej transmisji GPS.</div>
-      </div>
-    </div>
-  </div>
+  <div id="map"></div>
 
-  <div id="scheduleView" class="panel hidden">
+  <div class="panel">
     <div class="card">
-      <h2 id="scheduleTitle">Rozkład jazdy wagonu</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Godziny</th>
-            <th>Relacja</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="scheduleBody"></tbody>
-      </table>
+      <h2>Komunikat</h2>
+      <div id="messageBox" class="notice">Tramwaj jest obecnie poza trasą lub zjechał do zajezdni.</div>
+      <div id="updatedBox" class="meta">Brak aktywnej transmisji GPS.</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <h2 id="scheduleTitle" style="margin:0;">Rozkład jazdy wagonu</h2>
+        <span id="courseBadge" class="badge">Oczekiwanie</span>
+      </div>
+
+      <div class="tabs">
+        <button id="tabCurrent" class="tab-btn active" type="button">Bieżący kurs</button>
+        <button id="tabAll" class="tab-btn" type="button">Rozkład jazdy</button>
+      </div>
+
+      <div id="viewCurrent">
+        <div id="currentCourseBox" class="notice" style="margin-bottom:12px;">Ładowanie rozkładu...</div>
+        <ul id="courseStopsList" class="stops-list"></ul>
+      </div>
+
+      <div id="viewAll" class="hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Godziny</th>
+              <th>Relacja</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </div>
+
       <div class="meta">Strona nie zbiera danych pasażerów, nie używa cookies śledzących ani analityki.</div>
     </div>
   </div>
@@ -155,6 +166,8 @@
     const db = getDatabase(app);
 
     const map = L.map("map").setView([51.7592, 19.4560], 13);
+    window.leafletMap = map;
+
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap"
@@ -190,7 +203,7 @@
 
       const latlng = [data.lat, data.lng];
       if (!marker) {
-        marker = L.marker(latlng, { icon: tramIcon }).addTo(map);
+        marker = L.marker(latlng, { icon: tramIcon, zIndexOffset: 1000 }).addTo(map);
         map.setView(latlng, 15);
       } else {
         marker.setLatLng(latlng);
@@ -204,99 +217,12 @@
       updBox.textContent = `Ostatnia aktualizacja: ${timeStr}${speedStr}`;
     });
 
-    // Zakładki + rotacja kursów
-    const btnMapTab = document.getElementById("btnMapTab");
-    const btnScheduleTab = document.getElementById("btnScheduleTab");
-    const mapView = document.getElementById("mapView");
-    const scheduleView = document.getElementById("scheduleView");
+    // Odświeżenie wymiarów mapy po załadowaniu i zmianie rozmiaru okna
+    window.addEventListener("load", () => setTimeout(() => map.invalidateSize(), 100));
+    window.addEventListener("resize", () => map.invalidateSize());
+  </script>
 
-    btnMapTab.addEventListener("click", () => {
-      mapView.classList.remove("hidden");
-      scheduleView.classList.add("hidden");
-      btnMapTab.classList.add("active");
-      btnScheduleTab.classList.remove("active");
-      setTimeout(() => map.invalidateSize(), 50);
-    });
-
-    btnScheduleTab.addEventListener("click", () => {
-      scheduleView.classList.remove("hidden");
-      mapView.classList.add("hidden");
-      btnScheduleTab.classList.add("active");
-      btnMapTab.classList.remove("active");
-    });
-
-    const ROUTE_LABEL = "Północna / Park Staromiejski / Plac Niepodległości";
-    const COURSES = [
-      { start: "12:00", end: "12:30", route: ROUTE_LABEL },
-      { start: "12:45", end: "13:15", route: ROUTE_LABEL },
-      { start: "13:30", end: "14:00", route: ROUTE_LABEL },
-      { start: "14:15", end: "14:45", route: ROUTE_LABEL }
-    ];
-
-    const toMin = (hhmm) => {
-      const [h, m] = hhmm.split(":").map(Number);
-      return h * 60 + m;
-    };
-
-    const fmtDiff = (mins) => {
-      if (mins <= 0) return "za chwilę";
-      if (mins < 60) return `za ${mins} min`;
-      const h = Math.floor(mins / 60);
-      const m = mins % 60;
-      return m ? `za ${h} godz. ${m} min` : `za ${h} godz.`;
-    };
-
-    function renderSchedule() {
-      const now = new Date();
-      const nowMin = now.getHours() * 60 + now.getMinutes();
-
-      let liveIdx = -1;
-      let nextIdx = -1;
-      COURSES.forEach((c, i) => {
-        const s = toMin(c.start);
-        const e = toMin(c.end);
-        if (nowMin >= s && nowMin < e) liveIdx = i;
-        else if (nextIdx === -1 && nowMin < s) nextIdx = i;
-      });
-
-      const currentBox = document.getElementById("currentCourseBox");
-      const bodyEl = document.getElementById("scheduleBody");
-      const titleEl = document.getElementById("scheduleTitle");
-
-      if (titleEl) titleEl.textContent = `Rozkład jazdy wagonu (${COURSES[0]?.start || ""})`;
-
-      if (liveIdx !== -1) {
-        const cur = COURSES[liveIdx];
-        const left = toMin(cur.end) - nowMin;
-        currentBox.innerHTML = `<strong>Trwa kurs: ${cur.start} – ${cur.end}</strong> · ${cur.route} (koniec za ${left} min)`;
-      } else if (nextIdx !== -1) {
-        const nxt = COURSES[nextIdx];
-        currentBox.innerHTML = `<strong>Przerwa</strong> · Następny kurs: <strong>${nxt.start} – ${nxt.end}</strong> (${fmtDiff(toMin(nxt.start) - nowMin)})`;
-      } else {
-        currentBox.textContent = "Wszystkie zaplanowane kursy na dziś zakończyły się.";
-      }
-
-      bodyEl.innerHTML = COURSES.map((c, i) => {
-        const s = toMin(c.start);
-        const e = toMin(c.end);
-        let status = "Zaplanowany";
-        let style = "";
-        if (i === liveIdx) {
-          status = "● Trwa teraz";
-          style = ' style="background:#16653433;font-weight:600;"';
-        } else if (nowMin >= e) {
-          status = "Zakończony";
-          style = ' style="opacity:.55;"';
-        } else if (i === nextIdx) {
-          status = `Następny (${fmtDiff(s - nowMin)})`;
-        }
-        return `<tr${style}><td>${c.start} – ${c.end}</td><td>${c.route}</td><td>${status}</td></tr>`;
-      }).join("");
-    }
-
-    renderSchedule();
-    setInterval(renderSchedule, 15000);
-<script>
+  <script>
     (function () {
       const DIRECTIONS = {
         to_plac: {
@@ -391,8 +317,8 @@
       }
 
       const COURSES = buildCourses();
-      let selectedCourseIdx = null;   // null = automatycznie bieżący / następny
-      const expandedCourseIds = new Set(); // rozwinięte kierunki/kursy w tabeli
+      let selectedCourseIdx = null;
+      const expandedCourseIds = new Set();
 
       const btnCurrent = document.getElementById("tabCurrent");
       const btnAll = document.getElementById("tabAll");
@@ -401,15 +327,12 @@
 
       function setTab(mode) {
         const isCurrent = mode === "current";
-        if (viewCurrent) viewCurrent.style.display = isCurrent ? "block" : "none";
-        if (viewAll) viewAll.style.display = isCurrent ? "none" : "block";
-        if (btnCurrent) {
-          btnCurrent.style.background = isCurrent ? "#2563eb" : "#141820";
-          btnCurrent.style.color = isCurrent ? "#fff" : "#cbd5e1";
-        }
-        if (btnAll) {
-          btnAll.style.background = !isCurrent ? "#2563eb" : "#141820";
-          btnAll.style.color = !isCurrent ? "#fff" : "#cbd5e1";
+        viewCurrent?.classList.toggle("hidden", !isCurrent);
+        viewAll?.classList.toggle("hidden", isCurrent);
+        btnCurrent?.classList.toggle("active", isCurrent);
+        btnAll?.classList.toggle("active", !isCurrent);
+        if (window.leafletMap) {
+          setTimeout(() => window.leafletMap.invalidateSize(), 60);
         }
       }
 
@@ -536,7 +459,7 @@
                     Pokaż w „Bieżący kurs”
                   </button>
                 </div>
-                <ul style="list-style:none;margin:0;padding:0;display:grid;gap:6px;">
+                <ul class="stops-list">
                   ${renderStopsHtml(c, i === liveIdx, nowMin)}
                 </ul>
               </td>
@@ -572,3 +495,5 @@
       setInterval(renderSchedule, 15000);
     })();
   </script>
+</body>
+</html>
