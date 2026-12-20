@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SRG-6000P — Sterownik motorniczego</title>
+  <title>R&amp;G SRG-6000P — Logowanie i panel motorniczego</title>
   <style>
-    * { box-sizing: border-box; user-select: none; }
+    * { box-sizing: border-box; }
     html, body {
       margin: 0;
       min-height: 100vh;
@@ -13,30 +13,43 @@
       color: #f1f5f9;
       font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
     }
-    .hidden { display: none !important; }
 
     /* Ekran logowania */
-    .login-wrap {
+    #loginSection {
       min-height: 100vh;
-      width: 100%;
-      display: grid;
-      place-items: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 16px;
       background: #070a0f;
     }
-    .login-card {
+    .login-box {
       width: 100%;
       max-width: 420px;
       background: #0e141d;
       border: 2px solid #0e7490;
       border-radius: 10px;
-      padding: 20px;
+      padding: 22px;
       display: grid;
       gap: 12px;
     }
-    .login-card h1 { margin: 0; font-size: 20px; color: #eab308; }
-    .login-card label { display: grid; gap: 5px; font-size: 12px; color: #cbd5e1; }
-    .login-card input {
+    .login-box h1 {
+      margin: 0;
+      font-size: 20px;
+      color: #eab308;
+    }
+    .login-box p {
+      margin: 0;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .login-box label {
+      display: grid;
+      gap: 5px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .login-box input {
       width: 100%;
       padding: 10px 12px;
       border-radius: 6px;
@@ -44,9 +57,8 @@
       background: #06090e;
       color: #fff;
       font-size: 14px;
-      user-select: text;
     }
-    .login-btn {
+    .login-submit {
       width: 100%;
       padding: 11px;
       border-radius: 6px;
@@ -54,23 +66,28 @@
       background: #0e7490;
       color: #fff;
       font-weight: 800;
+      font-size: 14px;
       cursor: pointer;
     }
-    .login-btn:disabled { opacity: 0.6; cursor: wait; }
-    .auth-msg {
+    .login-submit:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    .login-error {
+      min-height: 18px;
       font-size: 12px;
       color: #fca5a5;
-      min-height: 18px;
       word-break: break-word;
-      user-select: text;
     }
 
-    /* Obudowa sterownika R&G SRG-6000P */
-    .bezel-wrap {
+    /* Panel motorniczego SRG-6000P */
+    #driverSection {
       min-height: 100vh;
-      display: grid;
-      place-items: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 10px;
+      user-select: none;
     }
     .srg-frame {
       width: 100%;
@@ -79,7 +96,7 @@
       border: 3px solid #475569;
       border-radius: 16px;
       padding: 10px 14px 14px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
     }
     .srg-top-label {
       display: flex;
@@ -122,9 +139,9 @@
     .rail-btn.warn { background: #b91c1c; font-size: 20px; }
     .rail-btn.ok { background: #15803d; font-size: 18px; }
     .rail-btn.mute { background: #991b1b; font-size: 16px; }
-    .rail-btn.menu { background: #0e7490; font-size: 11px; letter-spacing: 0.04em; }
+    .rail-btn.menu { background: #0e7490; font-size: 11px; }
 
-    /* Główny ekran SRG */
+    /* Główny ekran */
     .main-pane {
       padding: 8px 10px;
       display: grid;
@@ -149,7 +166,6 @@
       font-weight: 800;
       color: #d4a72c;
       line-height: 1;
-      letter-spacing: 0.02em;
     }
     .dest-box {
       background: #3b3d40;
@@ -167,7 +183,6 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding: 2px 2px;
     }
     .line-text {
       font-size: 24px;
@@ -177,7 +192,7 @@
     .line-text em {
       font-style: italic;
       font-weight: 900;
-      color: #ffffff;
+      color: #fff;
     }
     .ip-badge {
       background: #140905;
@@ -206,7 +221,7 @@
     .curr-stop-name {
       font-size: 30px;
       font-weight: 800;
-      color: #ffffff;
+      color: #fff;
       line-height: 1.15;
     }
     .curr-stop-sub {
@@ -215,27 +230,24 @@
       color: #e0f2fe;
       font-variant-numeric: tabular-nums;
     }
-
     .next-grid {
       display: grid;
       grid-template-columns: 230px 1fr;
       gap: 6px;
-      align-items: stretch;
     }
     .delta-box {
       background: #0b6b82;
-      border: 2px solid #1696b5;
+      border: 2px solid #22d3ee;
       display: grid;
       place-items: center;
       font-size: 38px;
       font-weight: 900;
       font-variant-numeric: tabular-nums;
-      color: #ffffff;
+      color: #fff;
       padding: 4px 8px;
     }
     .delta-box.delayed { background: #7c2d12; border-color: #fb923c; color: #ffedd5; }
     .delta-box.early { background: #1e3a8a; border-color: #60a5fa; color: #dbeafe; }
-    .delta-box.ontime { background: #0b6b82; border-color: #22d3ee; color: #ffffff; }
 
     .next-stack {
       display: grid;
@@ -258,43 +270,6 @@
     }
     .next-time { color: #fef08a; }
 
-    /* Dolny pasek przycisków */
-    .cmd-bar {
-      display: grid;
-      grid-template-columns: 1.25fr 68px 76px 76px 68px 1.25fr;
-      gap: 6px;
-      height: 54px;
-    }
-    .cmd-btn {
-      border: 2px solid #22d3ee;
-      border-radius: 4px;
-      background: #0b6b82;
-      color: #ffffff;
-      font-weight: 800;
-      font-size: 19px;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-    }
-    .cmd-btn:active { filter: brightness(1.2); }
-    .cmd-btn.cancel {
-      background: #cbd5e1;
-      border-color: #f8fafc;
-      color: #94a3b8;
-      font-size: 24px;
-    }
-    .cmd-btn.confirm {
-      background: #cbd5e1;
-      border-color: #f8fafc;
-      color: #64748b;
-      font-size: 24px;
-    }
-    .cmd-btn.confirm.ready {
-      background: #15803d;
-      border-color: #4ade80;
-      color: #ffffff;
-    }
-
     .course-drawer {
       display: flex;
       flex-wrap: wrap;
@@ -306,6 +281,7 @@
       padding: 6px 10px;
       font-size: 13px;
     }
+    .course-drawer.is-closed { display: none; }
     .course-drawer select {
       background: #111827;
       color: #facc15;
@@ -313,6 +289,27 @@
       padding: 5px 8px;
       font-weight: 700;
     }
+
+    .cmd-bar {
+      display: grid;
+      grid-template-columns: 1.25fr 68px 76px 76px 68px 1.25fr;
+      gap: 6px;
+      height: 54px;
+    }
+    .cmd-btn {
+      border: 2px solid #22d3ee;
+      border-radius: 4px;
+      background: #0b6b82;
+      color: #fff;
+      font-weight: 800;
+      font-size: 19px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .cmd-btn.cancel { background: #cbd5e1; border-color: #f8fafc; color: #94a3b8; font-size: 24px; }
+    .cmd-btn.confirm { background: #cbd5e1; border-color: #f8fafc; color: #64748b; font-size: 24px; }
+    .cmd-btn.confirm.ready { background: #15803d; border-color: #4ade80; color: #fff; }
 
     @media (max-width: 760px) {
       .srg-screen { grid-template-columns: 52px 1fr; }
@@ -327,24 +324,24 @@
   </style>
 </head>
 <body>
-  <!-- Logowanie (te same dane co do panelu admina / GPS) -->
-  <div id="loginWrap" class="login-wrap">
-    <form id="loginForm" class="login-card" novalidate>
+  <section id="loginSection">
+    <form id="loginForm" class="login-box" novalidate>
       <h1>R&amp;G SRG-6000P — Logowanie</h1>
-      <div style="font-size:12px;color:#94a3b8;">Użyj tych samych danych, co do udostępniania lokalizacji.</div>
-      <label>E-mail
+      <p>Zaloguj się tym samym kontem, co do panelu administratora.</p>
+      <label>
+        E-mail
         <input id="emailInput" type="email" autocomplete="username" required placeholder="motorniczy@domena.pl" />
       </label>
-      <label>Hasło
+      <label>
+        Hasło
         <input id="passwordInput" type="password" autocomplete="current-password" required placeholder="••••••••" />
       </label>
-      <button id="loginBtn" class="login-btn" type="submit">Zaloguj do sterownika</button>
-      <div id="authMsg" class="auth-msg" role="alert"></div>
+      <button id="loginSubmit" class="login-submit" type="submit">Zaloguj do sterownika</button>
+      <div id="loginError" class="login-error" role="alert"></div>
     </form>
-  </div>
+  </section>
 
-  <!-- Widok sterownika -->
-  <div id="driverWrap" class="bezel-wrap hidden">
+  <main id="driverSection" style="display: none;">
     <div class="srg-frame">
       <div class="srg-top-label">
         <span>&#9650; R&amp;G</span>
@@ -369,4 +366,58 @@
             <div id="clockBox" class="clock">--:--:--</div>
           </div>
 
-          <div id="
+          <div id="destBox" class="dest-box">—</div>
+
+          <div class="line-ip-row">
+            <div class="line-text">Linia: <em id="lineVal">T01/</em></div>
+            <div id="ipBadge" class="ip-badge">IP[09]:1</div>
+          </div>
+
+          <div id="stopCounter" class="stop-counter">Przystanek: 0/0</div>
+
+          <div class="curr-banner">
+            <div id="currName" class="curr-stop-name">—</div>
+            <div id="currSub" class="curr-stop-sub">—</div>
+          </div>
+
+          <div class="next-grid">
+            <div id="deltaBox" class="delta-box">00:00</div>
+            <div class="next-stack">
+              <div id="nextRow1" class="next-row">—</div>
+              <div id="nextRow2" class="next-row">—</div>
+            </div>
+          </div>
+
+          <div id="courseDrawer" class="course-drawer is-closed">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span>Kurs:</span>
+              <select id="courseSelect"></select>
+              <span id="modeBadge" style="color:#38bdf8;font-weight:800;">AUTO</span>
+            </div>
+            <div id="telemetryMeta" style="color:#94a3b8;">GPS: OFF · korekta: 0 s</div>
+          </div>
+
+          <div class="cmd-bar">
+            <button id="changeCourseBtn" class="cmd-btn" type="button">Zmień Kurs</button>
+            <button id="prevBtn" class="cmd-btn" type="button">&#9664;</button>
+            <button id="autoBtn" class="cmd-btn cancel" type="button" title="Powrót do AUTO">&#10005;</button>
+            <button id="confirmBtn" class="cmd-btn confirm" type="button" title="Zatwierdź wybór">&#10003;</button>
+            <button id="nextBtn" class="cmd-btn" type="button">&#9654;</button>
+            <button id="logoutBtn" class="cmd-btn" type="button">Wymelduj</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
