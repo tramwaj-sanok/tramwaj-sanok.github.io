@@ -13,15 +13,17 @@
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
-      height: 100%;
+      width: 100%;
+      min-height: 100dvh;
       background: #090d14;
       color: #f8fafc;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
     .page {
-      height: 100%;
+      min-height: 100dvh;
+      height: 100dvh;
       display: grid;
-      grid-template-rows: auto 1fr auto;
+      grid-template-rows: auto minmax(380px, 1fr) auto;
       gap: 10px;
       padding: 12px;
       max-width: 1240px;
@@ -55,13 +57,36 @@
       background: #0e7490;
       border-color: #22d3ee;
     }
-    #map {
+    .map-wrap {
+      position: relative;
       width: 100%;
       height: 100%;
-      min-height: 420px;
+      min-height: 380px;
       border-radius: 14px;
+      overflow: hidden;
       border: 1px solid #334155;
-      background: #06090e;
+      background: #0d1522;
+    }
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .map-notice {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      z-index: 500;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(9, 13, 20, 0.88);
+      border: 1px solid #334155;
+      font-size: 12px;
+      color: #fde68a;
+      display: none;
+      pointer-events: none;
     }
     .info-bar {
       display: grid;
@@ -90,11 +115,14 @@
       <div class="controls">
         <button id="followBtn" class="active" type="button">Śledź pinezkę: ON</button>
         <button id="fitLodzBtn" type="button">Cała Łódź</button>
-        <button id="toggleStopsBtn" type="button">Przystanki admina: ON</button>
+        <button id="toggleStopsBtn" class="active" type="button">Przystanki admina: ON</button>
       </div>
     </header>
 
-    <div id="map"></div>
+    <div class="map-wrap">
+      <div id="map"></div>
+      <div id="mapNotice" class="map-notice"></div>
+    </div>
 
     <section class="info-bar">
       <div class="info-card">
@@ -132,7 +160,8 @@
     };
 
     const LODZ_CENTER = [51.7592, 19.456];
-    const LODZ_BOUNDS = L.latLngBounds([51.65, 19.25], [51.86, 19.68]);
+    const LODZ_SW = [51.65, 19.25];
+    const LODZ_NE = [51.86, 19.68];
     const TRAM_ZOOM = 16;
 
     const STOP_STEP_SEC = 30;
@@ -150,36 +179,12 @@
       }
     };
 
-    const map = L.map("map", {
-      center: LODZ_CENTER,
-      zoom: 13,
-      minZoom: 12,
-      maxZoom: 19,
-      maxBounds: LODZ_BOUNDS,
-      maxBoundsViscosity: 1.0
-    });
+    const mapNotice = document.getElementById("mapNotice");
+    function showMapNotice(text) {
+      mapNotice.textContent = text;
+      mapNotice.style.display = text ? "block" : "none";
+    }
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap"
-    }).addTo(map);
-
-    const stopsLayer = L.layerGroup().addTo(map);
-
-    const tramIcon = L.divIcon({
-      className: "",
-      html: `<div style="
-        width:22px;height:22px;border-radius:50%;
-        background:#facc15;border:3px solid #0f172a;
-        box-shadow:0 0 0 4px rgba(250,204,21,0.35);
-      "></div>`,
-      iconSize: [22, 22],
-      iconAnchor: [11, 11]
-    });
-
-    let tramMarker = null;
-    let followTram = true;
-    let showStops = true;
-    let hasCenteredOnTram = false;
-    let stopsCache = {};
-    let scheduleCache = FALLBACK_SCHEDULE;
+    if (typeof window.L === "undefined") {
+      showMapNotice("Nie udało się załadować biblioteki Leaflet.");
+      throw new Error
