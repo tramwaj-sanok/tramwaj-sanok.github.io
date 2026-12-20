@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Panel admina — Tramwaj Sanok</title>
+  <title>Panel admina — Tramwaj Łódź</title>
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -167,24 +167,24 @@
 </head>
 <body>
   <!-- Logowanie -->
-  <div id="loginView" class="login-card">
+  <form id="loginView" class="login-card">
     <h1 style="margin:0;font-size:20px;">Panel admina — logowanie</h1>
     <div class="meta">Te same dane co do sterownika i udostępniania lokalizacji.</div>
     <label>E-mail
-      <input id="emailInput" type="email" autocomplete="username" placeholder="admin@domena.pl" />
+      <input id="emailInput" type="email" autocomplete="username" required placeholder="admin@domena.pl" />
     </label>
     <label>Hasło
-      <input id="passwordInput" type="password" autocomplete="current-password" placeholder="••••••••" />
+      <input id="passwordInput" type="password" autocomplete="current-password" required placeholder="••••••••" />
     </label>
-    <button id="loginBtn" class="primary" type="button">Zaloguj się</button>
+    <button id="loginBtn" class="primary" type="submit">Zaloguj się</button>
     <div id="loginMsg" class="meta err"></div>
-  </div>
+  </form>
 
   <!-- Panel główny -->
   <div id="adminView" class="app hidden">
     <header>
       <div>
-        <h1>Panel admina — Tramwaj Sanok</h1>
+        <h1>Panel admina — Tramwaj Łódź</h1>
         <div id="sessionMeta" class="meta">Zalogowano</div>
       </div>
       <div id="gpsReadout" class="meta mono">GPS: OFF · korekta: 0 s</div>
@@ -215,27 +215,27 @@
     <section class="grid-2">
       <div class="card">
         <div class="row" style="justify-content:space-between;">
-          <h2>Mapa przystanków (kliknij, aby pobrać współrzędne)</h2>
+          <h2>Mapa przystanków — Łódź (kliknij, aby pobrać współrzędne)</h2>
           <button id="pickModeBtn" class="primary" type="button">Tryb pinezki: ON</button>
         </div>
         <div id="adminMap"></div>
-        <div id="mapStatus" class="meta">Kliknij na mapie, aby ustawić lat/lng przystanku.</div>
+        <div id="mapStatus" class="meta">Zakres ograniczony do Łodzi. Kliknij na mapie, aby ustawić lat/lng.</div>
       </div>
 
       <div class="card">
         <h2>Pinezka przystanku (widoczna w trybie admina)</h2>
         <label style="display:grid;gap:4px;font-size:13px;">
           Nazwa przystanku
-          <input id="stopNameInput" type="text" placeholder="np. Północna" />
+          <input id="stopNameInput" type="text" placeholder="np. Piotrkowska Centrum" />
         </label>
         <div class="row">
           <label style="flex:1;display:grid;gap:4px;font-size:13px;">
             Szerokość (lat)
-            <input id="stopLatInput" type="number" step="0.000001" placeholder="49.555000" />
+            <input id="stopLatInput" type="number" step="0.000001" placeholder="51.759200" />
           </label>
           <label style="flex:1;display:grid;gap:4px;font-size:13px;">
             Długość (lng)
-            <input id="stopLngInput" type="number" step="0.000001" placeholder="22.207000" />
+            <input id="stopLngInput" type="number" step="0.000001" placeholder="19.456000" />
           </label>
         </div>
         <label style="display:grid;gap:4px;font-size:13px;">
@@ -302,27 +302,18 @@
       appId: "1:711623472858:web:ccb18e1610a7955c4017e3"
     };
 
+    const LODZ_CENTER = [51.7592, 19.456];
+    const LODZ_BOUNDS = typeof window.L !== "undefined"
+      ? L.latLngBounds([51.65, 19.25], [51.86, 19.68])
+      : null;
+
     const DEFAULT_SCHEDULE = {
       directions: {
-        to_plac: {
-          label: "Plac Niepodległości",
+        to_center: {
+          label: "Łódź Fabryczna",
           line: "T01/",
           departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
-          stops: [
-            "Północna", "Franciszkańska / Smugowa", "Wojska Polskiego", "Źródłowa",
-            "Park Staromiejski", "Legionów / Gdańska", "Zielona / Kościuszki",
-            "Mickiewicza / Kościuszki", "Ratuszowa / Piotrkowska", "Plac Niepodległości"
-          ]
-        },
-        to_polnocna: {
-          label: "Północna",
-          line: "T02/",
-          departures: ["12:30:00", "13:30:00", "14:30:00", "15:30:00", "16:30:00"],
-          stops: [
-            "Plac Niepodległości", "Ratuszowa / Piotrkowska", "Mickiewicza / Kościuszki",
-            "Zielona / Kościuszki", "Legionów / Gdańska", "Park Staromiejski",
-            "Źródłowa", "Wojska Polskiego", "Franciszkańska / Smugowa", "Północna"
-          ]
+          stops: ["Pl. Wolności", "Piotrkowska Centrum", "Łódź Fabryczna"]
         }
       }
     };
@@ -350,17 +341,26 @@
     let unsubStops = null;
     let unsubSchedule = null;
 
-    // Mapa admina
+    // Mapa admina — wyłącznie zakres Łodzi
     let map = null;
     let draftMarker = null;
-    const stopMarkers = L.layerGroup();
+    const stopMarkers = typeof window.L !== "undefined" ? L.layerGroup() : null;
 
     if (typeof window.L !== "undefined") {
-      map = L.map("adminMap").setView([49.555, 22.207], 14);
+      map = L.map("adminMap", {
+        center: LODZ_CENTER,
+        zoom: 13,
+        minZoom: 11,
+        maxZoom: 19,
+        maxBounds: LODZ_BOUNDS,
+        maxBoundsViscosity: 1.0
+      });
+
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: "&copy; OpenStreetMap"
       }).addTo(map);
+
       stopMarkers.addTo(map);
 
       map.on("click", (e) => {
@@ -392,7 +392,7 @@
     function renderStopsList() {
       const box = document.getElementById("stopsList");
       box.innerHTML = "";
-      if (map) stopMarkers.clearLayers();
+      if (stopMarkers) stopMarkers.clearLayers();
 
       const entries = Object.entries(stopsCache || {});
       if (!entries.length) {
@@ -403,7 +403,7 @@
       entries.forEach(([key, s]) => {
         if (!s || typeof s.lat !== "number" || typeof s.lng !== "number") return;
 
-        if (map) {
+        if (map && stopMarkers) {
           const m = L.circleMarker([s.lat, s.lng], {
             radius: 7, color: "#0f172a", weight: 2, fillColor: "#38bdf8", fillOpacity: 0.95
           }).addTo(stopMarkers);
@@ -470,6 +470,7 @@
       document.getElementById("stopLngInput").value = "";
       document.getElementById("stopTolInput").value = 30;
       document.getElementById("stopMsg").textContent = "";
+      if (map && LODZ_BOUNDS) map.fitBounds(LODZ_BOUNDS);
     });
 
     async function setDelay(nextSec) {
@@ -542,7 +543,8 @@
       else startTracking();
     });
 
-    document.getElementById("loginBtn").addEventListener("click", async () => {
+    loginView.addEventListener("submit", async (e) => {
+      e.preventDefault();
       loginMsg.textContent = "Logowanie...";
       try {
         await signInWithEmailAndPassword(
@@ -552,7 +554,7 @@
         );
         loginMsg.textContent = "";
       } catch (err) {
-        loginMsg.textContent = "Błąd logowania: " + err.message;
+        loginMsg.textContent = `Błąd (${err?.code || "auth"}): ${err?.message || err}`;
       }
     });
 
@@ -583,7 +585,14 @@
       }
 
       document.getElementById("sessionMeta").textContent = `Zalogowano: ${user.email || user.uid}`;
-      if (map) setTimeout(() => map.invalidateSize(), 150);
+      if (map) {
+        setTimeout(() => {
+          map.invalidateSize();
+          if (!Object.keys(stopsCache || {}).length && LODZ_BOUNDS) {
+            map.fitBounds(LODZ_BOUNDS);
+          }
+        }, 150);
+      }
 
       unsubTram = onValue(ref(db, "tram"), (snap) => {
         const d = snap.val() || {};
