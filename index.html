@@ -3,195 +3,175 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tramwaj — lokalizacja na żywo</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <title>Tramwaj — rozkład i lokalizacja na żywo</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: #111317;
-      color: #f3f5f8;
+      background: #0b1018;
+      color: #f8fafc;
+    }
+    .app {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      gap: 12px;
     }
     header {
-      padding: 14px 18px;
-      background: #1a1e26;
-      border-bottom: 1px solid #2b3240;
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: #111827;
+      border: 1px solid #1e293b;
     }
-    h1 { margin: 0; font-size: 18px; }
-    .badge {
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      background: #2b3240;
-      color: #e2e8f0;
+    header h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
     }
-    .badge.live { background: #166534; color: #dcfce7; }
-    .badge.off { background: #7f1d1d; color: #fee2e2; }
-    #map {
-      width: 100%;
-      height: 58vh;
-      min-height: 320px;
-      background: #0f172a;
+    .clock {
+      font-variant-numeric: tabular-nums;
+      font-size: 18px;
+      font-weight: 800;
+      color: #facc15;
     }
-    .panel {
-      max-width: 960px;
-      margin: 16px auto;
-      padding: 0 16px 32px;
-      display: grid;
-      gap: 16px;
-    }
-    .card {
-      background: #1a1e26;
-      border: 1px solid #2b3240;
-      border-radius: 12px;
-      padding: 16px;
-    }
-    .card h2 { margin: 0 0 10px; font-size: 16px; }
-    .notice {
-      padding: 12px 14px;
-      border-radius: 8px;
-      background: #252b36;
-      color: #e2e8f0;
-      font-size: 14px;
-    }
-    .tabs {
+    .toolbar {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 12px;
+      align-items: center;
+      justify-content: space-between;
     }
-    .tab-btn {
+    select, button {
       padding: 8px 12px;
-      border-radius: 8px;
-      border: 1px solid #2b3240;
-      background: #141820;
-      color: #cbd5e1;
-      font-weight: 600;
+      border-radius: 9px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 700;
+      font-size: 13px;
       cursor: pointer;
     }
-    .tab-btn.active {
+    button.active {
       background: #2563eb;
-      border-color: #3b82f6;
-      color: #fff;
+      border-color: #60a5fa;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td {
-      padding: 9px 10px;
-      border-bottom: 1px solid #2b3240;
-      text-align: left;
-      vertical-align: top;
+    #map {
+      height: 410px;
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid #334155;
+      overflow: hidden;
     }
-    .stops-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
+    .panel {
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 14px;
+      background: #0f172a;
+      display: grid;
+      gap: 10px;
+    }
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .stop-popup-card {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #111827;
+      border: 1px solid #475569;
       display: grid;
       gap: 6px;
     }
-    .stop-item {
-      padding: 8px 11px;
-      border-radius: 8px;
-      background: #141820;
-      border: 1px solid #2b3240;
+    .stops-list {
+      display: grid;
+      gap: 7px;
+    }
+    .stop-row {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-    }
-    .stop-left {
-      display: flex;
-      align-items: center;
       gap: 8px;
-      min-width: 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #111827;
+      border-left: 4px solid #4ade80;
+      cursor: pointer;
     }
-    .stop-right {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 8px;
+    .stop-row:hover {
+      background: #172033;
     }
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 8px;
+    .badge {
+      padding: 3px 9px;
       border-radius: 999px;
       font-size: 11px;
-      font-weight: 700;
-      white-space: nowrap;
+      font-weight: 800;
+      text-transform: uppercase;
     }
-    .status-pill.ontime {
-      background: #14532d;
-      color: #bbf7d0;
-      border: 1px solid #22c55e55;
+    .badge.ontime { background: #14532d; color: #bbf7d0; }
+    .badge.delayed { background: #7c2d12; color: #fed7aa; }
+    .badge.early { background: #1e3a8a; color: #bfdbfe; }
+    .meta {
+      font-size: 12px;
+      color: #94a3b8;
+      font-variant-numeric: tabular-nums;
     }
-    .status-pill.delayed {
-      background: #7c2d12;
-      color: #fed7aa;
-      border: 1px solid #f9731688;
-    }
-    .meta { font-size: 12px; color: #9aa5b4; margin-top: 8px; }
-    .hidden { display: none; }
+    .mono { font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Tramwaj — na żywo</h1>
-    <div id="statusBadge" class="badge off">Poza trasą</div>
-  </header>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Tramwaj — rozkład i lokalizacja na żywo</h1>
+        <div id="liveStatus" class="meta">Telemetria: oczekiwanie...</div>
+      </div>
+      <div id="clockBox" class="clock">--:--:--</div>
+    </header>
 
-  <div id="map"></div>
-
-  <div class="panel">
-    <div class="card">
-      <h2>Komunikat</h2>
-      <div id="messageBox" class="notice">Tramwaj jest obecnie poza trasą lub zjechał do zajezdni.</div>
-      <div id="updatedBox" class="meta">Brak aktywnej transmisji GPS.</div>
+    <div class="toolbar">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <select id="courseSelect" title="Wybór kursu"></select>
+        <button id="autoCourseBtn" type="button" class="active">AUTO kurs</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <button id="adminPinsBtn" type="button">Pinezki admina: OFF</button>
+      </div>
     </div>
 
-    <div class="card">
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <h2 id="scheduleTitle" style="margin:0;">Rozkład jazdy wagonu</h2>
-        <span id="courseBadge" class="badge">Oczekiwanie</span>
-      </div>
+    <div id="map"></div>
 
-      <div class="tabs">
-        <button id="tabCurrent" class="tab-btn active" type="button">Bieżący kurs</button>
-        <button id="tabAll" class="tab-btn" type="button">Rozkład jazdy</button>
+    <section class="panel">
+      <div class="panel-head">
+        <strong id="dirTitle">Kierunek: —</strong>
+        <span id="courseRange" class="meta">—</span>
       </div>
-
-      <div id="viewCurrent">
-        <div id="currentCourseBox" class="notice" style="margin-bottom:12px;">Ładowanie rozkładu...</div>
-        <ul id="courseStopsList" class="stops-list"></ul>
+      <div id="selectedStopBox" class="stop-popup-card">
+        <div class="meta">Kliknij pinezkę przystanku na mapie albo wiersz poniżej, aby zobaczyć okienko przystanku.</div>
       </div>
-
-      <div id="viewAll" class="hidden">
-        <table>
-          <thead>
-            <tr>
-              <th>Godziny</th>
-              <th>Relacja</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="scheduleBody"></tbody>
-        </table>
-      </div>
-
-      <div class="meta">Strona nie zbiera danych pasażerów, nie używa cookies śledzących ani analityki.</div>
-    </div>
+      <div id="stopsList" class="stops-list"></div>
+    </section>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
@@ -209,86 +189,197 @@
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    const map = L.map("map").setView([51.7592, 19.4560], 13);
-    window.leafletMap = map;
+    const STOP_STEP_SEC = 30;
+    const DWELL_STEP_SEC = 30;
+    const DEFAULT_TOLERANCE_SEC = 30;
 
+    const DIRECTIONS = {
+      to_plac: {
+        label: "Północna → Plac Niepodległości",
+        departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
+        stops: [
+          "Północna",
+          "Franciszkańska / Smugowa",
+          "Wojska Polskiego",
+          "Źródłowa",
+          "Park Staromiejski",
+          "Legionów / Gdańska",
+          "Zielona / Kościuszki",
+          "Mickiewicza / Kościuszki",
+          "Ratuszowa / Piotrkowska",
+          "Plac Niepodległości"
+        ]
+      },
+      to_polnocna: {
+        label: "Plac Niepodległości → Północna",
+        departures: ["12:30:00", "13:30:00", "14:30:00", "15:30:00", "16:30:00"],
+        stops: [
+          "Plac Niepodległości",
+          "Ratuszowa / Piotrkowska",
+          "Mickiewicza / Kościuszki",
+          "Zielona / Kościuszki",
+          "Legionów / Gdańska",
+          "Park Staromiejski",
+          "Źródłowa",
+          "Wojska Polskiego",
+          "Franciszkańska / Smugowa",
+          "Północna"
+        ]
+      }
+    };
+
+    function toSec(hms) {
+      const [h = 0, m = 0, s = 0] = String(hms).split(":").map(Number);
+      return h * 3600 + m * 60 + s;
+    }
+
+    function fromSec(sec) {
+      const n = ((Math.round(sec) % 86400) + 86400) % 86400;
+      return [
+        String(Math.floor(n / 3600)).padStart(2, "0"),
+        String(Math.floor((n % 3600) / 60)).padStart(2, "0"),
+        String(n % 60).padStart(2, "0")
+      ].join(":");
+    }
+
+    function fmtDuration(sec) {
+      const abs = Math.abs(Math.round(sec));
+      const m = Math.floor(abs / 60);
+      const s = abs % 60;
+      return m ? `${m} min ${s} s` : `${s} s`;
+    }
+
+    function distanceMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function buildCourses() {
+      const list = [];
+      Object.values(DIRECTIONS).forEach((dir) => {
+        dir.departures.forEach((start) => {
+          let cursor = toSec(start);
+          const stops = dir.stops.map((name, idx) => {
+            const arr = cursor + (idx === 0 ? 0 : STOP_STEP_SEC);
+            const dep = arr + DWELL_STEP_SEC;
+            cursor = dep;
+            return { name, arr, dep };
+          });
+          list.push({
+            direction: dir.label,
+            startSec: toSec(start),
+            endSec: stops[stops.length - 1].dep,
+            stops
+          });
+        });
+      });
+      return list.sort((a, b) => a.startSec - b.startSec);
+    }
+
+    const COURSES = buildCourses();
+    const courseSelect = document.getElementById("courseSelect");
+    COURSES.forEach((c, i) => {
+      const opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = `${fromSec(c.startSec)} · ${c.direction}`;
+      courseSelect.appendChild(opt);
+    });
+
+    // Mapa Leaflet
+    const map = L.map("map").setView([49.555, 22.207], 14);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap"
     }).addTo(map);
 
-    const tramIcon = L.divIcon({
-      className: "",
-      html: `<div style="background:#eab308;color:#111;border:3px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.5)">T</div>`,
-      iconSize: [28, 28],
-      iconAnchor: [14, 14]
+    const tramMarker = L.circleMarker([49.555, 22.207], {
+      radius: 10,
+      color: "#0f172a",
+      weight: 3,
+      fillColor: "#facc15",
+      fillOpacity: 1
+    }).addTo(map).bindTooltip("Tramwaj", { direction: "top" });
+
+    const stopMarkersLayer = L.layerGroup().addTo(map);
+
+    // Stan aplikacji
+    const urlParams = new URLSearchParams(location.search);
+    let showAdminPins = urlParams.get("admin") === "1";
+    let autoCourse = true;
+    let manualCourseIdx = 0;
+    let selectedStopName = null;
+
+    let tramState = { active: false, lat: null, lng: null, delaySec: 0 };
+    let stopsDb = {}; // { [key]: { name, lat, lng, toleranceSec } }
+
+    const adminPinsBtn = document.getElementById("adminPinsBtn");
+    function syncAdminPinsBtn() {
+      adminPinsBtn.textContent = `Pinezki admina: ${showAdminPins ? "ON" : "OFF"}`;
+      adminPinsBtn.classList.toggle("active", showAdminPins);
+    }
+    syncAdminPinsBtn();
+
+    adminPinsBtn.addEventListener("click", () => {
+      showAdminPins = !showAdminPins;
+      syncAdminPinsBtn();
+      render();
     });
 
-    let marker = null;
-    const badge = document.getElementById("statusBadge");
-    const msgBox = document.getElementById("messageBox");
-    const updBox = document.getElementById("updatedBox");
+    document.getElementById("autoCourseBtn").addEventListener("click", (e) => {
+      autoCourse = true;
+      e.currentTarget.classList.add("active");
+      render();
+    });
 
-    window.__tramTelemetry = { active: false, delaySec: 0, updatedAt: null };
+    courseSelect.addEventListener("change", () => {
+      autoCourse = false;
+      manualCourseIdx = Number(courseSelect.value);
+      document.getElementById("autoCourseBtn").classList.remove("active");
+      render();
+    });
 
     onValue(ref(db, "tram"), (snap) => {
-      const data = snap.val();
-      const active = Boolean(data && data.active && typeof data.lat === "number" && typeof data.lng === "number");
-
-      const manualDelaySec = typeof data?.delaySec === "number" ? data.delaySec : 0;
-      window.__tramTelemetry = {
-        active,
-        delaySec: manualDelaySec,
-        updatedAt: data?.updatedAt || null
+      const d = snap.val() || {};
+      tramState = {
+        active: Boolean(d.active),
+        lat: typeof d.lat === "number" ? d.lat : null,
+        lng: typeof d.lng === "number" ? d.lng : null,
+        delaySec: typeof d.delaySec === "number" ? d.delaySec : 0
       };
-
-      if (!active) {
-        if (marker) {
-          map.removeLayer(marker);
-          marker = null;
-        }
-        badge.textContent = "Poza trasą";
-        badge.className = "badge off";
-        msgBox.textContent = (data && data.message) || "Tramwaj jest obecnie poza trasą lub zjechał do zajezdni.";
-        updBox.textContent = "Lokalizacja ukryta przez administratora.";
-        return;
+      if (tramState.lat !== null && tramState.lng !== null) {
+        tramMarker.setLatLng([tramState.lat, tramState.lng]);
       }
-
-      const latlng = [data.lat, data.lng];
-      if (!marker) {
-        marker = L.marker(latlng, { icon: tramIcon, zIndexOffset: 1000 }).addTo(map);
-        map.setView(latlng, 15);
-      } else {
-        marker.setLatLng(latlng);
-      }
-
-      badge.textContent = "Na trasie";
-      badge.className = "badge live";
-      msgBox.textContent = data.message || "Tramwaj w ruchu.";
-      const timeStr = data.updatedAt ? new Date(data.updatedAt).toLocaleTimeString("pl-PL") : "teraz";
-      const speedStr = typeof data.speedKmh === "number" ? ` · ${data.speedKmh} km/h` : "";
-      updBox.textContent = `Ostatnia aktualizacja: ${timeStr}${speedStr}`;
+      render();
     });
 
-    window.addEventListener("load", () => setTimeout(() => map.invalidateSize(), 100));
-    window.addEventListener("resize", () => map.invalidateSize());
-  </script>
+    onValue(ref(db, "stops"), (snap) => {
+      stopsDb = snap.val() || {};
+      render();
+    });
 
-  <script>
-    (function () {
-      const STOP_STEP_SEC = 30;       // odstęp między przystankami w sekundach
-      const DWELL_STEP_SEC = 30;      // postój: odjazd = przyjazd + 30 s
-      const DELAY_THRESHOLD_SEC = 30; // od ilu sekund uznajemy przystanek za opóźniony
+    function findStopGeo(name) {
+      const entries = Object.values(stopsDb || {});
+      return entries.find((s) => s && s.name === name && typeof s.lat === "number" && typeof s.lng === "number") || null;
+    }
 
-      const DIRECTIONS = {
-        to_plac: {
-          label: "Północna → Plac Niepodległości",
-          departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
-          stops: [
-            { name: "Północna", travelSec: 0 },
-            { name: "Franciszkańska / Smugowa", travelSec: STOP_STEP_SEC },
-            { name: "Wojska Polskiego", travelSec: STOP_STEP_SEC },
-            { name: "Źródłowa", travelSec: STOP_STEP_SEC },
-            { name: "Park Staromiejski", travelSec: STOP_STEP_SEC },
-            { name: "Legionów / Gdańska", travelSec: STOP_STEP_SEC },
-            { name: "Zielona / Kościuszki
+    function computeStopTiming(stop, nowSec) {
+      const geo = findStopGeo(stop.name);
+      const tol = typeof geo?.toleranceSec === "number" ? geo.toleranceSec : DEFAULT_TOLERANCE_SEC;
+
+      let distMeters = null;
+      let gpsAdjustSec = 0;
+      if (
+        tramState.active &&
+        geo &&
+        tramState.lat !== null &&
+        tramState.lng !== null
+      ) {
+        distMeters = distanceMeters(tramState.lat, tramState.lng, geo.lat, geo.lng);
+        // Delikatna korekta ETA na podstawie odległości (przy ok. 5 m/s ~ 18 km/h)
+        gpsAdjustSec = Math.round
