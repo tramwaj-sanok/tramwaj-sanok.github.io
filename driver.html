@@ -438,7 +438,7 @@
         navigator.geolocation.clearWatch(watchId);
         watchId = null;
       }
-      if (tramPos) tramPos.active = false;
+      tramPos = null;
       document.getElementById("lcdGps").textContent = "GPS: OFF";
       if (auth.currentUser) {
         update(ref(db, "tram"), { active: false, updatedAt: Date.now() }).catch(() => {});
