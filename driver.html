@@ -122,15 +122,8 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import {
-      getAuth,
-      signInWithEmailAndPassword,
-      signOut,
-      onAuthStateChanged,
-      setPersistence,
-      browserSessionPersistence
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getDatabase, ref, update, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { ref, update, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    import { initAuthGuard } from "./auth-guard.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyByGJsDmrByuym_LF_1kD_O6BdNM1wrs60",
@@ -149,12 +142,6 @@
     const TERMINAL_RADIUS_M = 160;
 
     const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
-
-    try {
-      await setPersistence(auth, browserSessionPersistence);
-    } catch (_) {}
 
     const authView = document.getElementById("authView");
     const consoleView = document.getElementById("consoleView");
@@ -164,6 +151,10 @@
     const courseSelect = document.getElementById("courseSelect");
     const coursePrompt = document.getElementById("coursePrompt");
     const promptDetails = document.getElementById("promptDetails");
+
+    let authRef = null;
+    let dbRef = null;
+    let currentUserId = null;
 
     let watchId = null;
     let delaySec = 0;
@@ -313,10 +304,10 @@
     }
 
     function publishActiveCourseToTram(course, force = false) {
-      if (!auth.currentUser || !course || courseLoggedOut || !courseActivatedByUser) return;
+      if (!authRef?.currentUser || !dbRef || !course || courseLoggedOut || !courseActivatedByUser) return;
       if (!force && lastPublishedCourseId === course.id) return;
       lastPublishedCourseId = course.id;
-      update(ref(db, "tram"), {
+      update(ref(dbRef, "tram"), {
         courseActive: true,
         courseLoggedOut: false,
         activeDirectionKey: course.directionKey,
@@ -439,7 +430,7 @@
       if (!Number.isNaN(idx) && courses[idx]) {
         courseLoggedOut = false;
         courseActivatedByUser = true;
-        if (auth.currentUser) writeLoggedOutFlag(auth.currentUser.uid, false);
+        if (currentUserId) writeLoggedOutFlag(currentUserId, false);
         currentCourseIndex = idx;
         manualLock = true;
         dismissedNextIndex = null;
@@ -454,7 +445,7 @@
       if (pendingNextIndex !== null) {
         courseLoggedOut = false;
         courseActivatedByUser = true;
-        if (auth.currentUser) writeLoggedOutFlag(auth.currentUser.uid, false);
+        if (currentUserId) writeLoggedOutFlag(currentUserId, false);
         currentCourseIndex = pendingNextIndex;
         manualLock = false;
         pendingNextIndex = null;
@@ -479,8 +470,8 @@
       }
       tramPos = null;
       document.getElementById("lcdGps").textContent = "GPS: OFF";
-      if (auth.currentUser) {
-        update(ref(db, "tram"), { active: false, updatedAt: Date.now() }).catch(() => {});
+      if (authRef?.currentUser && dbRef) {
+        update(ref(dbRef, "tram"), { active: false, updatedAt: Date.now() }).catch(() => {});
       }
     }
 
@@ -493,9 +484,9 @@
       lastPublishedCourseId = "";
       coursePrompt.classList.remove("visible");
 
-      if (auth.currentUser) {
-        writeLoggedOutFlag(auth.currentUser.uid, true);
-        await update(ref(db, "tram"), {
+      if (currentUserId) writeLoggedOutFlag(currentUserId, true);
+      if (authRef?.currentUser && dbRef) {
+        await update(ref(dbRef, "tram"), {
           active: false,
           courseActive: false,
           courseLoggedOut: true,
@@ -517,22 +508,23 @@
     document.getElementById("logoutCourseBtn").addEventListener("click", logoutCourse);
 
     document.getElementById("gpsStartBtn").addEventListener("click", () => {
-      if (!("geolocation" in navigator)) return;
+      if (!("geolocation" in navigator) || !authRef?.currentUser || !dbRef) return;
       stopGps();
       courseLoggedOut = false;
       courseActivatedByUser = true;
-      if (auth.currentUser) writeLoggedOutFlag(auth.currentUser.uid, false);
+      if (currentUserId) writeLoggedOutFlag(currentUserId, false);
       document.getElementById("lcdGps").textContent = "GPS: INIT...";
       const activeCourse = courses[currentCourseIndex];
       publishActiveCourseToTram(activeCourse, true);
 
       watchId = navigator.geolocation.watchPosition(
         (pos) => {
+          if (!authRef?.currentUser || !dbRef) return;
           const { latitude: lat, longitude: lng, speed } = pos.coords;
           const course = courses[currentCourseIndex] || activeCourse;
           tramPos = { active: true, lat, lng };
           document.getElementById("lcdGps").textContent = "GPS: LIVE";
-          update(ref(db, "tram"), {
+          update(ref(dbRef, "tram"), {
             active: true,
             courseActive: true,
             courseLoggedOut: false,
@@ -560,108 +552,108 @@
         const delta = Number(btn.dataset.delay);
         delaySec = delta === 0 ? 0 : delaySec + delta;
         document.getElementById("delayLabel").textContent = `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
-        if (auth.currentUser) update(ref(db, "tram"), { delaySec, updatedAt: Date.now() }).catch(() => {});
+        if (authRef?.currentUser && dbRef) {
+          update(ref(dbRef, "tram"), { delaySec, updatedAt: Date.now() }).catch(() => {});
+        }
         renderLcd();
       });
     });
 
-    loginForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      loginBtn.disabled = true;
-      loginError.textContent = "";
-      try {
-        await signInWithEmailAndPassword(auth, document.getElementById("emailInput").value.trim(), document.getElementById("passwordInput").value);
-      } catch (err) {
-        const code = err?.code || "";
-        loginError.textContent = (code === "auth/wrong-password" || code === "auth/invalid-credential")
-          ? "Złe hasło." : `Błąd logowania (${code || "auth"}).`;
-      } finally {
-        loginBtn.disabled = false;
-      }
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      await logoutCourse();
-      await signOut(auth);
-    });
-
     setInterval(renderLcd, 1000);
 
-    onAuthStateChanged(auth, async (user) => {
-      authView.style.display = user ? "none" : "grid";
-      consoleView.style.display = user ? "grid" : "none";
-      unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
-      unsubs = [];
-      if (!user) {
-        document.getElementById("jwtBadge").textContent = "JWT: —";
-        stopGps();
-        return;
-      }
+    await initAuthGuard(app, {
+      authView,
+      panelView: consoleView,
+      loginForm,
+      emailInput: document.getElementById("emailInput"),
+      passwordInput: document.getElementById("passwordInput"),
+      loginBtn,
+      loginError,
+      logoutBtn: document.getElementById("logoutBtn"),
+      persistMode: "session",
+      onAuthenticated: async (auth, db, user) => {
+        authRef = auth;
+        dbRef = db;
+        currentUserId = user.uid;
 
-      courseLoggedOut = readLoggedOutFlag(user.uid);
-      courseActivatedByUser = !courseLoggedOut;
-      selectLineZeroCourse();
+        unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
+        unsubs = [];
 
-      try {
-        const token = await user.getIdToken();
-        document.getElementById("jwtBadge").textContent = `JWT: OK (${token.slice(0, 8)}…)`;
-      } catch (_) {
-        document.getElementById("jwtBadge").textContent = "JWT: ERR";
-      }
+        courseLoggedOut = readLoggedOutFlag(user.uid);
+        courseActivatedByUser = !courseLoggedOut;
+        selectLineZeroCourse();
 
-      unsubs.push(
-        onValue(ref(db, "schedule"), (snap) => {
-          const prevKey = currentCourseIndex >= 0 ? (courses[currentCourseIndex]?.directionKey || "") : "";
-          courses = buildCourses(snap.val() || {});
-          if (courseLoggedOut || !courseActivatedByUser) {
-            selectLineZeroCourse();
-          } else if (prevKey) {
-            const matchedIdx = courses.findIndex((c) => c.directionKey === prevKey);
-            currentCourseIndex = matchedIdx !== -1 ? matchedIdx : findLineZeroIndex();
-            rebuildCourseSelect();
-          } else {
-            currentCourseIndex = findLineZeroIndex();
-            rebuildCourseSelect();
-          }
-          dismissedNextIndex = null;
-          lastPublishedCourseId = "";
-          renderLcd();
-        }),
-        onValue(ref(db, "stops"), (snap) => {
-          stopsMap = snap.val() || {};
-          renderLcd();
-        }),
-        onValue(ref(db, "tram"), (snap) => {
-          const d = snap.val() || {};
-          if (typeof d.delaySec === "number") {
-            delaySec = d.delaySec;
-            document.getElementById("delayLabel").textContent = `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
-          }
-          if (d.courseLoggedOut === true || d.courseActive === false) {
-            courseLoggedOut = true;
-            courseActivatedByUser = false;
-            writeLoggedOutFlag(user.uid, true);
-            selectLineZeroCourse();
-          } else if (d.courseActive === true && d.activeDirectionKey) {
-            courseLoggedOut = false;
-            courseActivatedByUser = true;
-            writeLoggedOutFlag(user.uid, false);
-            const matchedIdx = courses.findIndex((c) => c.directionKey === d.activeDirectionKey);
-            if (matchedIdx !== -1) {
-              currentCourseIndex = matchedIdx;
+        try {
+          const token = await user.getIdToken();
+          document.getElementById("jwtBadge").textContent = `JWT: OK (${token.slice(0, 8)}…)`;
+        } catch (_) {
+          document.getElementById("jwtBadge").textContent = "JWT: ERR";
+        }
+
+        unsubs.push(
+          onValue(ref(db, "schedule"), (snap) => {
+            const prevKey = currentCourseIndex >= 0 ? (courses[currentCourseIndex]?.directionKey || "") : "";
+            courses = buildCourses(snap.val() || {});
+            if (courseLoggedOut || !courseActivatedByUser) {
+              selectLineZeroCourse();
+            } else if (prevKey) {
+              const matchedIdx = courses.findIndex((c) => c.directionKey === prevKey);
+              currentCourseIndex = matchedIdx !== -1 ? matchedIdx : findLineZeroIndex();
+              rebuildCourseSelect();
+            } else {
+              currentCourseIndex = findLineZeroIndex();
               rebuildCourseSelect();
             }
-          }
-          if (isInLodz(d.lat, d.lng)) {
-            tramPos = { active: Boolean(d.active), lat: d.lat, lng: d.lng };
-            document.getElementById("lcdGps").textContent = d.active ? "GPS: LIVE" : "GPS: OFF";
-          } else {
-            tramPos = null;
-            document.getElementById("lcdGps").textContent = "GPS: OFF";
-          }
-          renderLcd();
-        })
-      );
+            dismissedNextIndex = null;
+            lastPublishedCourseId = "";
+            renderLcd();
+          }),
+          onValue(ref(db, "stops"), (snap) => {
+            stopsMap = snap.val() || {};
+            renderLcd();
+          }),
+          onValue(ref(db, "tram"), (snap) => {
+            const d = snap.val() || {};
+            if (typeof d.delaySec === "number") {
+              delaySec = d.delaySec;
+              document.getElementById("delayLabel").textContent = `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
+            }
+            if (d.courseLoggedOut === true || d.courseActive === false) {
+              courseLoggedOut = true;
+              courseActivatedByUser = false;
+              writeLoggedOutFlag(user.uid, true);
+              selectLineZeroCourse();
+            } else if (d.courseActive === true && d.activeDirectionKey) {
+              courseLoggedOut = false;
+              courseActivatedByUser = true;
+              writeLoggedOutFlag(user.uid, false);
+              const matchedIdx = courses.findIndex((c) => c.directionKey === d.activeDirectionKey);
+              if (matchedIdx !== -1) {
+                currentCourseIndex = matchedIdx;
+                rebuildCourseSelect();
+              }
+            }
+            if (isInLodz(d.lat, d.lng)) {
+              tramPos = { active: Boolean(d.active), lat: d.lat, lng: d.lng };
+              document.getElementById("lcdGps").textContent = d.active ? "GPS: LIVE" : "GPS: OFF";
+            } else {
+              tramPos = null;
+              document.getElementById("lcdGps").textContent = "GPS: OFF";
+            }
+            renderLcd();
+          })
+        );
+      },
+      onLoggedOut: async () => {
+        unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
+        unsubs = [];
+        currentUserId = null;
+        document.getElementById("jwtBadge").textContent = "JWT: —";
+        stopGps();
+      },
+      onForcedLogout: () => {
+        loginError.textContent = "Konto zostało zalogowane na innym urządzeniu. Sesja została wylogowana.";
+      }
     });
   </script>
 </body>
