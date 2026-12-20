@@ -20,6 +20,11 @@
     }
     .login-box h1 { margin: 0; font-size: 20px; }
     label { display: grid; gap: 4px; font-size: 13px; color: #cbd5e1; }
+    .remember-row {
+      display: flex; align-items: center; gap: 8px;
+      cursor: pointer; user-select: none; font-size: 13px; color: #cbd5e1;
+    }
+    .remember-row input { width: auto; margin: 0; }
     input, select {
       width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid #475569;
       background: #090d14; color: #f8fafc; font-size: 14px;
@@ -79,6 +84,10 @@
       <h1>SRG-6000P — Logowanie</h1>
       <label>E-mail <input id="emailInput" type="email" autocomplete="username" required /></label>
       <label>Hasło <input id="passwordInput" type="password" autocomplete="current-password" required /></label>
+      <label class="remember-row">
+        <input id="rememberDeviceInput" type="checkbox" />
+        Zapamiętaj na tym urządzeniu
+      </label>
       <button id="loginBtn" class="primary" type="submit">Zaloguj</button>
       <div id="loginError" class="err" role="alert"></div>
     </form>
@@ -152,9 +161,9 @@
     const STOP_STEP_SEC = 30;
     const DWELL_STEP_SEC = 30;
     const TERMINAL_RADIUS_M = 160;
-    const PIN_APPROACH_RADIUS_M = 90;  // zbliżenie do pinezki -> ODJEŻDŻA
-    const PIN_DEPART_RADIUS_M = 120;   // oddalenie od pinezki po obsłudze -> ODJECHAŁ
-    const DEPARTED_GRACE_SEC = 15;     // fallback czasowy bez GPS/pinezki
+    const PIN_APPROACH_RADIUS_M = 90;
+    const PIN_DEPART_RADIUS_M = 120;
+    const DEPARTED_GRACE_SEC = 15;
     const MOVE_SPEED_MPS = 1.5;
 
     const app = initializeApp(firebaseConfig);
@@ -162,6 +171,9 @@
     const authView = document.getElementById("authView");
     const consoleView = document.getElementById("consoleView");
     const loginForm = document.getElementById("loginForm");
+    const emailInput = document.getElementById("emailInput");
+    const passwordInput = document.getElementById("passwordInput");
+    const rememberInput = document.getElementById("rememberDeviceInput");
     const loginBtn = document.getElementById("loginBtn");
     const loginError = document.getElementById("loginError");
     const courseSelect = document.getElementById("courseSelect");
@@ -398,26 +410,22 @@
       const hasGps = Boolean(tramPos?.active && isInLodz(tramPos.lat, tramPos.lng));
       const isMoving = Boolean(hasGps && tramSpeedMps >= MOVE_SPEED_MPS);
 
-      // Sprawdź odległość do pinezek przystanków w kursie
       const distances = stops.map((s, idx) => {
         const coords = findStopCoords(s.name);
         if (!hasGps || !coords) return { idx, dist: null };
         return { idx, dist: distanceMeters(tramPos.lat, tramPos.lng, coords.lat, coords.lng) };
       });
 
-      // Jeśli jesteśmy blisko pinezki, oznacz ten przystanek jako odwiedzony (w bieżącym kursie)
       distances.forEach(({ idx, dist }) => {
         if (dist !== null && dist <= PIN_APPROACH_RADIUS_M) {
           visitedStopKeys.add(`${course.id}__${idx}`);
         }
       });
 
-      // Znajdź najbliższą pinezkę w strefie ODJEŻDŻA
       const nearPin = distances
         .filter((d) => d.dist !== null && d.dist <= PIN_APPROACH_RADIUS_M)
         .sort((a, b) => a.dist - b.dist)[0];
 
-      // Znajdź ostatni odwiedzony przystanek, od którego się już oddaliliśmy
       let lastDepartedPinIdx = -1;
       for (let i = stops.length - 1; i >= 0; i--) {
         const key = `${course.id}__${i}`;
@@ -429,7 +437,7 @@
       }
 
       let idx = 0;
-      let phase = "eta"; // "eta" | "boarding" | "departed"
+      let phase = "eta";
       let pinDist = null;
 
       if (nearPin) {
@@ -445,4 +453,416 @@
           pinDist = Math.round(nearNext.dist);
         } else {
           idx = lastDepartedPinIdx;
-          phase = "depart
+          phase = "departed";
+          pinDist = distances[idx]?.dist != null ? Math.round(distances[idx].dist) : null;
+        }
+      } else {
+        let activeIdx = stops.findIndex((s) => nowSec <= s.schedSec + delaySec + DEPARTED_GRACE_SEC);
+        if (activeIdx !== -1 && isMoving && nowSec > stops[activeIdx].schedSec + delaySec) {
+          const nextCandidate = Math.min(stops.length - 1, activeIdx + 1);
+          if (nextCandidate !== activeIdx && nowSec >= stops[nextCandidate].schedSec + delaySec - 10) {
+            activeIdx = nextCandidate;
+          }
+        }
+        const isLastAfterTime = activeIdx === -1;
+        idx = isLastAfterTime ? stops.length - 1 : activeIdx;
+        const diffTmp = nowSec - (stops[idx].schedSec + delaySec);
+        const departedTmp = isLastAfterTime
+          ? diffTmp >= DEPARTED_GRACE_SEC
+          : (diffTmp > 0 && (diffTmp >= DEPARTED_GRACE_SEC || isMoving));
+        phase = departedTmp ? "departed" : "eta";
+        pinDist = distances[idx]?.dist != null ? Math.round(distances[idx].dist) : null;
+      }
+
+      const stop = stops[idx];
+      const targetSec = stop.schedSec + delaySec;
+      const diffFromTarget = nowSec - targetSec;
+      const nextStop = idx < stops.length - 1 ? stops[idx + 1] : null;
+      const distSuffix = pinDist !== null ? ` · ${pinDist} m` : "";
+
+      let labelText = "Następny przystanek";
+      let etaText = `Następny przystanek: za ${formatDurationHuman(Math.max(0, targetSec - nowSec))}`;
+      let statusText = `Do przyjazdu: ${formatSignedDelta(-diffFromTarget)}`;
+
+      if (phase === "boarding") {
+        labelText = "Przystanek · ODJEŻDŻA";
+        etaText = `ODJEŻDŻA${distSuffix}`;
+        statusText = `ODJEŻDŻA (${formatSignedDelta(diffFromTarget)})`;
+      } else if (phase === "departed") {
+        labelText = "Przystanek · ODJECHAŁ";
+        etaText = nextStop
+          ? `ODJECHAŁ${distSuffix} · następny (${nextStop.name}) za ${formatDurationHuman(Math.max(0, nextStop.schedSec + delaySec - nowSec))}`
+          : `ODJECHAŁ${distSuffix} · koniec trasy`;
+        statusText = `ODJECHAŁ · ${formatSignedDelta(diffFromTarget)}`;
+      }
+
+      return {
+        stopIndex: idx,
+        stopName: stop.name,
+        schedSec: stop.schedSec,
+        etaSec: targetSec,
+        phase,
+        departed: phase === "departed",
+        boarding: phase === "boarding",
+        secondsToNext: Math.max(0, targetSec - nowSec),
+        departureDeltaSec: diffFromTarget,
+        labelText,
+        etaText,
+        statusText
+      };
+    }
+
+    function publishTimingToTram(timing) {
+      if (!authRef?.currentUser || !dbRef || courseLoggedOut || !courseActivatedByUser) return;
+      const nowMs = Date.now();
+      if (nowMs - lastTimingPublishTs < 4000) return;
+      lastTimingPublishTs = nowMs;
+      update(ref(dbRef, "tram"), {
+        stopName: timing.stopName,
+        stopPhase: timing.phase,
+        stopDeparted: timing.departed,
+        secondsToNextStop: timing.secondsToNext,
+        departureDeltaSec: timing.departureDeltaSec,
+        statusText: timing.statusText,
+        updatedAt: nowMs
+      }).catch(() => {});
+    }
+
+    function syncCoursesAndPrompt(nowSec) {
+      if (!courses.length) {
+        currentCourseIndex = -1;
+        pendingNextIndex = null;
+        coursePrompt.classList.remove("visible");
+        return null;
+      }
+
+      if (courseLoggedOut || !courseActivatedByUser) {
+        pendingNextIndex = null;
+        coursePrompt.classList.remove("visible");
+        return null;
+      }
+
+      if (currentCourseIndex < 0 || currentCourseIndex >= courses.length) {
+        const activeIdx = courses.findIndex((c) => nowSec >= c.startSec && nowSec <= c.endSec);
+        const upcomingIdx = courses.findIndex((c) => nowSec < c.startSec);
+        currentCourseIndex = activeIdx !== -1 ? activeIdx : (upcomingIdx !== -1 ? upcomingIdx : courses.length - 1);
+        courseSelect.value = String(currentCourseIndex);
+      }
+
+      const currentCourse = courses[currentCourseIndex];
+      publishActiveCourseToTram(currentCourse);
+
+      const nextIdx = currentCourseIndex + 1 < courses.length ? currentCourseIndex + 1 : -1;
+      const termCheck = isAtTerminal(currentCourse);
+      const atEnd = typeof termCheck === "object" && termCheck.atTerminal;
+
+      document.getElementById("lcdTerminalState").textContent = typeof termCheck === "object"
+        ? `Punkt końcowy (${termCheck.name}): ${atEnd ? "TAK" : `NIE (${termCheck.dist} m)`}`
+        : "Punkt końcowy: brak pinezki";
+
+      if (!manualLock && nextIdx !== -1 && nowSec >= courses[nextIdx].startSec) {
+        if (atEnd && dismissedNextIndex !== nextIdx) {
+          pendingNextIndex = nextIdx;
+          const nextC = courses[nextIdx];
+          promptDetails.textContent =
+            `Pinezka w punkcie końcowym (${termCheck.name}). Kolejny kurs: Linia ${nextC.lineCode} · Kierunek ${nextC.label} (mapa: ${nextC.passengerLine}).`;
+          coursePrompt.classList.add("visible");
+        } else {
+          pendingNextIndex = null;
+          coursePrompt.classList.remove("visible");
+        }
+      } else {
+        pendingNextIndex = null;
+        coursePrompt.classList.remove("visible");
+      }
+
+      return currentCourse;
+    }
+
+    function renderLcd() {
+      const now = new Date();
+      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      document.getElementById("lcdClock").textContent = fromSec(nowSec);
+
+      const course = syncCoursesAndPrompt(nowSec);
+      if (!course) {
+        document.getElementById("lcdDirection").textContent = "BRAK KURSU";
+        document.getElementById("lcdStopLabel").textContent = "Przystanek";
+        document.getElementById("lcdStop").textContent = "—";
+        document.getElementById("lcdStopTimes").textContent = "--:--:-- (--:--:--)";
+        document.getElementById("lcdEtaNext").textContent = "Następny przystanek: —";
+        document.getElementById("lcdDepartureStatus").textContent = "Status: —";
+        document.getElementById("lcdPaxLine").textContent = "Mapa pasażera: —";
+        return;
+      }
+
+      document.getElementById("lcdDirection").textContent =
+        `Linia ${course.lineCode || "—"} · Kierunek ${course.label}`;
+      document.getElementById("lcdPaxLine").textContent =
+        `Mapa pasażera: ${course.passengerLine || "—"}`;
+
+      const timing = computeCourseTiming(course, nowSec);
+      const total = course.stops.length;
+
+      const etaEl = document.getElementById("lcdEtaNext");
+      etaEl.className = timing.phase === "boarding" ? "badge-boarding" : "badge-eta";
+
+      document.getElementById("lcdStopLabel").textContent = timing.labelText;
+      document.getElementById("lcdStop").textContent = total > 0
+        ? `${timing.stopIndex + 1}/${total} · ${timing.stopName}`
+        : timing.stopName;
+      document.getElementById("lcdStopTimes").textContent =
+        `${fromSec(timing.schedSec)} (${fromSec(timing.etaSec)})`;
+      etaEl.textContent = timing.etaText;
+      document.getElementById("lcdDepartureStatus").textContent = timing.statusText;
+
+      publishTimingToTram(timing);
+    }
+
+    courseSelect.addEventListener("change", () => {
+      const idx = Number(courseSelect.value);
+      if (!Number.isNaN(idx) && courses[idx]) {
+        courseLoggedOut = false;
+        courseActivatedByUser = true;
+        if (currentUserId) writeLoggedOutFlag(currentUserId, false);
+        currentCourseIndex = idx;
+        visitedStopKeys.clear();
+        manualLock = true;
+        dismissedNextIndex = null;
+        pendingNextIndex = null;
+        coursePrompt.classList.remove("visible");
+        publishActiveCourseToTram(courses[idx], true);
+        renderLcd();
+      }
+    });
+
+    document.getElementById("confirmNextBtn").addEventListener("click", () => {
+      if (pendingNextIndex !== null) {
+        courseLoggedOut = false;
+        courseActivatedByUser = true;
+        if (currentUserId) writeLoggedOutFlag(currentUserId, false);
+        currentCourseIndex = pendingNextIndex;
+        visitedStopKeys.clear();
+        manualLock = false;
+        pendingNextIndex = null;
+        dismissedNextIndex = null;
+        coursePrompt.classList.remove("visible");
+        rebuildCourseSelect();
+        publishActiveCourseToTram(courses[currentCourseIndex], true);
+        renderLcd();
+      }
+    });
+
+    document.getElementById("stayCurrentBtn").addEventListener("click", () => {
+      dismissedNextIndex = pendingNextIndex;
+      pendingNextIndex = null;
+      coursePrompt.classList.remove("visible");
+    });
+
+    function stopGps() {
+      if (watchId !== null && "geolocation" in navigator) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      tramPos = null;
+      tramSpeedMps = 0;
+      document.getElementById("lcdGps").textContent = "GPS: OFF";
+      if (authRef?.currentUser && dbRef) {
+        update(ref(dbRef, "tram"), { active: false, speed: null, updatedAt: Date.now() }).catch(() => {});
+      }
+    }
+
+    async function logoutCourse() {
+      stopGps();
+      courseLoggedOut = true;
+      courseActivatedByUser = false;
+      visitedStopKeys.clear();
+      pendingNextIndex = null;
+      dismissedNextIndex = null;
+      lastPublishedCourseId = "";
+      coursePrompt.classList.remove("visible");
+
+      if (currentUserId) writeLoggedOutFlag(currentUserId, true);
+      if (authRef?.currentUser && dbRef) {
+        await update(ref(dbRef, "tram"), {
+          active: false,
+          courseActive: false,
+          courseLoggedOut: true,
+          lat: null,
+          lng: null,
+          speed: null,
+          activeDirectionKey: null,
+          lineCode: null,
+          directionLabel: null,
+          passengerLine: null,
+          stopName: null,
+          stopPhase: null,
+          stopDeparted: false,
+          secondsToNextStop: null,
+          departureDeltaSec: null,
+          statusText: null,
+          updatedAt: Date.now()
+        }).catch(() => {});
+      }
+
+      selectLineZeroCourse();
+      renderLcd();
+    }
+
+    document.getElementById("logoutCourseBtn").addEventListener("click", logoutCourse);
+
+    document.getElementById("gpsStartBtn").addEventListener("click", () => {
+      if (!("geolocation" in navigator) || !authRef?.currentUser || !dbRef) return;
+      stopGps();
+      courseLoggedOut = false;
+      courseActivatedByUser = true;
+      if (currentUserId) writeLoggedOutFlag(currentUserId, false);
+      document.getElementById("lcdGps").textContent = "GPS: INIT...";
+      const activeCourse = courses[currentCourseIndex];
+      publishActiveCourseToTram(activeCourse, true);
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          if (!authRef?.currentUser || !dbRef) return;
+          const { latitude: lat, longitude: lng, speed } = pos.coords;
+          const course = courses[currentCourseIndex] || activeCourse;
+          tramPos = { active: true, lat, lng };
+          tramSpeedMps = typeof speed === "number" && Number.isFinite(speed) ? speed : 0;
+          document.getElementById("lcdGps").textContent = "GPS: LIVE";
+          update(ref(dbRef, "tram"), {
+            active: true,
+            courseActive: true,
+            courseLoggedOut: false,
+            lat,
+            lng,
+            speed: tramSpeedMps,
+            delaySec,
+            activeDirectionKey: course?.directionKey || null,
+            lineCode: course?.lineCode || null,
+            directionLabel: course?.label || null,
+            passengerLine: course?.passengerLine || null,
+            updatedAt: Date.now()
+          }).catch(() => {});
+          renderLcd();
+        },
+        (err) => { document.getElementById("lcdGps").textContent = `GPS: ERR (${err.code})`; },
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+      );
+    });
+
+    document.getElementById("gpsStopBtn").addEventListener("click", stopGps);
+
+    document.querySelectorAll("[data-delay]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const delta = Number(btn.dataset.delay);
+        delaySec = delta === 0 ? 0 : delaySec + delta;
+        document.getElementById("delayLabel").textContent = `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
+        if (authRef?.currentUser && dbRef) {
+          update(ref(dbRef, "tram"), { delaySec, updatedAt: Date.now() }).catch(() => {});
+        }
+        renderLcd();
+      });
+    });
+
+    setInterval(renderLcd, 1000);
+
+    await initAuthGuard(app, {
+      authView,
+      panelView: consoleView,
+      loginForm,
+      emailInput,
+      passwordInput,
+      rememberInput,
+      loginBtn,
+      loginError,
+      logoutBtn: document.getElementById("logoutBtn"),
+      defaultPersistMode: "session",
+      onAuthenticated: async (auth, db, user) => {
+        authRef = auth;
+        dbRef = db;
+        currentUserId = user.uid;
+
+        unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
+        unsubs = [];
+
+        courseLoggedOut = readLoggedOutFlag(user.uid);
+        courseActivatedByUser = !courseLoggedOut;
+        selectLineZeroCourse();
+
+        try {
+          const token = await user.getIdToken();
+          document.getElementById("jwtBadge").textContent = `JWT: OK (${token.slice(0, 8)}…)`;
+        } catch (_) {
+          document.getElementById("jwtBadge").textContent = "JWT: ERR";
+        }
+
+        unsubs.push(
+          onValue(ref(db, "schedule"), (snap) => {
+            const prevKey = currentCourseIndex >= 0 ? (courses[currentCourseIndex]?.directionKey || "") : "";
+            courses = buildCourses(snap.val() || {});
+            if (courseLoggedOut || !courseActivatedByUser) {
+              selectLineZeroCourse();
+            } else if (prevKey) {
+              const matchedIdx = courses.findIndex((c) => c.directionKey === prevKey);
+              currentCourseIndex = matchedIdx !== -1 ? matchedIdx : findLineZeroIndex();
+              rebuildCourseSelect();
+            } else {
+              currentCourseIndex = findLineZeroIndex();
+              rebuildCourseSelect();
+            }
+            dismissedNextIndex = null;
+            lastPublishedCourseId = "";
+            renderLcd();
+          }),
+          onValue(ref(db, "stops"), (snap) => {
+            stopsMap = snap.val() || {};
+            renderLcd();
+          }),
+          onValue(ref(db, "tram"), (snap) => {
+            const d = snap.val() || {};
+            if (typeof d.delaySec === "number") {
+              delaySec = d.delaySec;
+              document.getElementById("delayLabel").textContent = `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
+            }
+            if (d.courseLoggedOut === true || d.courseActive === false) {
+              courseLoggedOut = true;
+              courseActivatedByUser = false;
+              writeLoggedOutFlag(user.uid, true);
+              selectLineZeroCourse();
+            } else if (d.courseActive === true && d.activeDirectionKey) {
+              courseLoggedOut = false;
+              courseActivatedByUser = true;
+              writeLoggedOutFlag(user.uid, false);
+              const matchedIdx = courses.findIndex((c) => c.directionKey === d.activeDirectionKey);
+              if (matchedIdx !== -1) {
+                currentCourseIndex = matchedIdx;
+                rebuildCourseSelect();
+              }
+            }
+            if (isInLodz(d.lat, d.lng)) {
+              tramPos = { active: Boolean(d.active), lat: d.lat, lng: d.lng };
+              tramSpeedMps = typeof d.speed === "number" && Number.isFinite(d.speed) ? d.speed : 0;
+              document.getElementById("lcdGps").textContent = d.active ? "GPS: LIVE" : "GPS: OFF";
+            } else {
+              tramPos = null;
+              tramSpeedMps = 0;
+              document.getElementById("lcdGps").textContent = "GPS: OFF";
+            }
+            renderLcd();
+          })
+        );
+      },
+      onLoggedOut: async () => {
+        unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
+        unsubs = [];
+        currentUserId = null;
+        document.getElementById("jwtBadge").textContent = "JWT: —";
+        stopGps();
+      },
+      onForcedLogout: () => {
+        loginError.textContent = "Konto zostało zalogowane na innym urządzeniu. Sesja została wylogowana.";
+      }
+    });
+  </script>
+</body>
+</html>
