@@ -95,6 +95,49 @@
       display: grid;
       gap: 6px;
     }
+    .stop-item {
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: #141820;
+      border: 1px solid #2b3240;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .stop-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .stop-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: right;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .status-pill.ontime {
+      background: #14532d;
+      color: #bbf7d0;
+      border: 1px solid #22c55e55;
+    }
+    .status-pill.delayed {
+      background: #7c2d12;
+      color: #fed7aa;
+      border: 1px solid #f9731688;
+    }
     .meta { font-size: 12px; color: #9aa5b4; margin-top: 8px; }
     .hidden { display: none; }
   </style>
@@ -185,9 +228,18 @@
     const msgBox = document.getElementById("messageBox");
     const updBox = document.getElementById("updatedBox");
 
+    window.__tramTelemetry = { active: false, delaySec: 0 };
+
     onValue(ref(db, "tram"), (snap) => {
       const data = snap.val();
       const active = Boolean(data && data.active && typeof data.lat === "number" && typeof data.lng === "number");
+
+      const manualDelaySec = typeof data?.delaySec === "number" ? data.delaySec : 0;
+      window.__tramTelemetry = {
+        active,
+        delaySec: manualDelaySec,
+        updatedAt: data?.updatedAt || null
+      };
 
       if (!active) {
         if (marker) {
@@ -223,286 +275,27 @@
 
   <script>
     (function () {
-      const STOP_STEP_SEC = 30; // odstęp między przystankami w sekundach
+      const STOP_STEP_SEC = 30;      // odstęp między przystankami w sekundach
+      const DWELL_STEP_SEC = 30;     // postój: odjazd = przyjazd + 30 s
+      const DELAY_THRESHOLD_SEC = 30; // od ilu sekund uznajemy przystanek za opóźniony
 
       const DIRECTIONS = {
         to_plac: {
           label: "Północna → Plac Niepodległości",
           departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
           stops: [
-            { name: "Północna", travelSec: 0, dwellSec: 0 },
-            { name: "Franciszkańska / Smugowa", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Wojska Polskiego", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Źródłowa", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Park Staromiejski", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Legionów / Gdańska", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Zielona / Kościuszki", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Mickiewicza / Kościuszki", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Ratuszowa / Piotrkowska", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Plac Niepodległości", travelSec: STOP_STEP_SEC, dwellSec: 0 }
+            { name: "Północna", travelSec: 0 },
+            { name: "Franciszkańska / Smugowa", travelSec: STOP_STEP_SEC },
+            { name: "Wojska Polskiego", travelSec: STOP_STEP_SEC },
+            { name: "Źródłowa", travelSec: STOP_STEP_SEC },
+            { name: "Park Staromiejski", travelSec: STOP_STEP_SEC },
+            { name: "Legionów / Gdańska", travelSec: STOP_STEP_SEC },
+            { name: "Zielona / Kościuszki", travelSec: STOP_STEP_SEC },
+            { name: "Mickiewicza / Kościuszki", travelSec: STOP_STEP_SEC },
+            { name: "Ratuszowa / Piotrkowska", travelSec: STOP_STEP_SEC },
+            { name: "Plac Niepodległości", travelSec: STOP_STEP_SEC }
           ]
         },
         to_polnocna: {
           label: "Plac Niepodległości → Północna",
-          departures: ["12:30:00", "13:30:00", "14:30:00", "15:30:00", "16:30:00"],
-          stops: [
-            { name: "Plac Niepodległości", travelSec: 0, dwellSec: 0 },
-            { name: "Ratuszowa / Piotrkowska", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Mickiewicza / Kościuszki", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Zielona / Kościuszki", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Legionów / Gdańska", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Park Staromiejski", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Źródłowa", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Wojska Polskiego", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Franciszkańska / Smugowa", travelSec: STOP_STEP_SEC, dwellSec: 0 },
-            { name: "Północna", travelSec: STOP_STEP_SEC, dwellSec: 0 }
-          ]
-        }
-      };
-
-      function toSec(hms) {
-        const [h = 0, m = 0, s = 0] = hms.split(":").map(Number);
-        return h * 3600 + m * 60 + s;
-      }
-
-      function fromSec(totalSec) {
-        const normalized = ((totalSec % 86400) + 86400) % 86400;
-        const h = String(Math.floor(normalized / 3600)).padStart(2, "0");
-        const m = String(Math.floor((normalized % 3600) / 60)).padStart(2, "0");
-        const s = String(normalized % 60).padStart(2, "0");
-        return `${h}:${m}:${s}`;
-      }
-
-      function fmtDiffSec(sec) {
-        if (sec <= 0) return "za chwilę";
-        if (sec < 60) return `za ${sec} s`;
-        const min = Math.floor(sec / 60);
-        const rem = sec % 60;
-        if (min < 60) return rem ? `za ${min} min ${rem} s` : `za ${min} min`;
-        const h = Math.floor(min / 60);
-        const m = min % 60;
-        return m ? `za ${h} godz. ${m} min` : `za ${h} godz.`;
-      }
-
-      function buildCourses() {
-        const list = [];
-        Object.entries(DIRECTIONS).forEach(([dirKey, dir]) => {
-          dir.departures.forEach((start) => {
-            const startSec = toSec(start);
-            let cursor = startSec;
-
-            const stops = dir.stops.map((st, sIdx) => {
-              cursor += Number(st.travelSec || 0);
-              const arrivalSec = cursor;
-              const dwellSec = Number(st.dwellSec || 0);
-              const departureSec = arrivalSec + dwellSec;
-              cursor = departureSec;
-
-              return {
-                order: sIdx + 1,
-                name: st.name,
-                arrivalSec,
-                departureSec,
-                timeLabel: dwellSec
-                  ? `${fromSec(arrivalSec)} (odj. ${fromSec(departureSec)})`
-                  : fromSec(arrivalSec)
-              };
-            });
-
-            const endSec = stops[stops.length - 1].arrivalSec;
-            list.push({
-              dirKey,
-              route: dir.label,
-              start: fromSec(startSec),
-              end: fromSec(endSec),
-              startSec,
-              endSec,
-              stops
-            });
-          });
-        });
-
-        return list.sort((a, b) => a.startSec - b.startSec);
-      }
-
-      const COURSES = buildCourses();
-      let selectedCourseIdx = null;
-      const expandedCourseIds = new Set();
-
-      const btnCurrent = document.getElementById("tabCurrent");
-      const btnAll = document.getElementById("tabAll");
-      const viewCurrent = document.getElementById("viewCurrent");
-      const viewAll = document.getElementById("viewAll");
-
-      function setTab(mode) {
-        const isCurrent = mode === "current";
-        viewCurrent?.classList.toggle("hidden", !isCurrent);
-        viewAll?.classList.toggle("hidden", isCurrent);
-        btnCurrent?.classList.toggle("active", isCurrent);
-        btnAll?.classList.toggle("active", !isCurrent);
-        if (window.leafletMap) {
-          setTimeout(() => window.leafletMap.invalidateSize(), 60);
-        }
-      }
-
-      btnCurrent?.addEventListener("click", () => setTab("current"));
-      btnAll?.addEventListener("click", () => setTab("all"));
-
-      function renderStopsHtml(course, isLive, nowSec) {
-        let nextMarked = false;
-        return course.stops.map((st) => {
-          const passed = isLive && nowSec > st.departureSec;
-          let extraStyle = "";
-          let tag = "";
-
-          if (passed) {
-            extraStyle = "opacity:.55;";
-            tag = " · minięto";
-          } else if (isLive && !nextMarked && nowSec <= st.departureSec) {
-            extraStyle = "border-color:#eab308;background:#262212;";
-            tag = " · następny";
-            nextMarked = true;
-          }
-
-          return `<li style="padding:8px 11px;border-radius:8px;background:#141820;border:1px solid #2b3240;display:flex;justify-content:space-between;gap:10px;${extraStyle}">
-            <span><strong>${st.order}.</strong> ${st.name}<span style="color:#94a3b8;font-size:12px;">${tag}</span></span>
-            <strong>${st.timeLabel}</strong>
-          </li>`;
-        }).join("");
-      }
-
-      function renderSchedule() {
-        const now = new Date();
-        const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-
-        let liveIdx = -1;
-        let nextIdx = -1;
-        COURSES.forEach((c, i) => {
-          if (nowSec >= c.startSec && nowSec <= c.endSec) {
-            if (liveIdx === -1) liveIdx = i;
-          } else if (nextIdx === -1 && nowSec < c.startSec) {
-            nextIdx = i;
-          }
-        });
-
-        const autoIdx = liveIdx !== -1 ? liveIdx : (nextIdx !== -1 ? nextIdx : COURSES.length - 1);
-        const shownIdx = selectedCourseIdx !== null ? selectedCourseIdx : autoIdx;
-        const shown = COURSES[shownIdx];
-
-        const titleEl = document.getElementById("scheduleTitle");
-        const badgeEl = document.getElementById("courseBadge");
-        const boxEl = document.getElementById("currentCourseBox");
-        const stopsEl = document.getElementById("courseStopsList");
-        const bodyEl = document.getElementById("scheduleBody");
-
-        if (titleEl && shown) {
-          titleEl.textContent = `Rozkład jazdy · ${shown.route} (${shown.start}–${shown.end})`;
-        }
-
-        if (badgeEl) {
-          if (liveIdx !== -1) {
-            badgeEl.textContent = "Trwa kurs";
-            badgeEl.className = "badge live";
-          } else if (nextIdx !== -1) {
-            badgeEl.textContent = "Przerwa";
-            badgeEl.className = "badge";
-          } else {
-            badgeEl.textContent = "Koniec kursów";
-            badgeEl.className = "badge off";
-          }
-        }
-
-        if (boxEl && shown) {
-          if (selectedCourseIdx !== null) {
-            boxEl.innerHTML = `Podgląd kursu <strong>${shown.start} – ${shown.end}</strong> (${shown.route}) · <button id="resetCourseAuto" type="button" style="background:none;border:0;color:#93c5fd;text-decoration:underline;cursor:pointer;padding:0;">wróć do auto</button>`;
-            document.getElementById("resetCourseAuto")?.addEventListener("click", () => {
-              selectedCourseIdx = null;
-              renderSchedule();
-            });
-          } else if (liveIdx !== -1) {
-            const leftSec = Math.max(0, shown.endSec - nowSec);
-            boxEl.innerHTML = `<strong>${shown.start} – ${shown.end}</strong> · ${shown.route} (koniec za ${fmtDiffSec(leftSec)})`;
-          } else if (nextIdx !== -1) {
-            const nxt = COURSES[nextIdx];
-            boxEl.innerHTML = `Przerwa. Następny kurs: <strong>${nxt.start} – ${nxt.end}</strong> (${fmtDiffSec(nxt.startSec - nowSec)})`;
-          } else {
-            boxEl.textContent = "Wszystkie zaplanowane kursy na dziś zakończyły się.";
-          }
-        }
-
-        if (stopsEl && shown) {
-          stopsEl.innerHTML = renderStopsHtml(shown, liveIdx === shownIdx, nowSec);
-        }
-
-        if (bodyEl) {
-          bodyEl.innerHTML = COURSES.map((c, i) => {
-            const isExpanded = expandedCourseIds.has(i);
-            const arrow = isExpanded ? "▾" : "▸";
-            let status = "Zaplanowany";
-            let rowStyle = "cursor:pointer;";
-
-            if (i === liveIdx) {
-              status = "● Trwa teraz";
-              rowStyle += "background:#16653433;font-weight:600;";
-            } else if (nowSec > c.endSec) {
-              status = "Zakończony";
-              rowStyle += "opacity:.65;";
-            } else if (i === nextIdx) {
-              status = `Następny (${fmtDiffSec(c.startSec - nowSec)})`;
-            }
-
-            const durationSec = c.endSec - c.startSec;
-            const mainRow = `<tr data-toggle-idx="${i}" style="${rowStyle}">
-              <td>${c.start} – ${c.end} <span style="color:#94a3b8;font-size:12px;">(${durationSec} s)</span></td>
-              <td><span style="color:#93c5fd;margin-right:6px;">${arrow}</span>${c.route}</td>
-              <td>${status}</td>
-            </tr>`;
-
-            if (!isExpanded) return mainRow;
-
-            const detailsRow = `<tr data-details-idx="${i}">
-              <td colspan="3" style="background:#11151d;padding:12px;border-bottom:1px solid #2b3240;">
-                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px;">
-                  <strong style="font-size:13px;">Przystanki — ${c.route} (${c.start}–${c.end})</strong>
-                  <button type="button" data-pin-idx="${i}" style="padding:5px 9px;border-radius:6px;border:1px solid #3b82f6;background:#1d4ed8;color:#fff;font-size:12px;font-weight:600;cursor:pointer;">
-                    Pokaż w „Bieżący kurs”
-                  </button>
-                </div>
-                <ul class="stops-list">
-                  ${renderStopsHtml(c, i === liveIdx, nowSec)}
-                </ul>
-              </td>
-            </tr>`;
-
-            return mainRow + detailsRow;
-          }).join("");
-
-          bodyEl.querySelectorAll("tr[data-toggle-idx]").forEach((tr) => {
-            tr.addEventListener("click", () => {
-              const idx = Number(tr.dataset.toggleIdx);
-              if (expandedCourseIds.has(idx)) {
-                expandedCourseIds.delete(idx);
-              } else {
-                expandedCourseIds.add(idx);
-              }
-              renderSchedule();
-            });
-          });
-
-          bodyEl.querySelectorAll("button[data-pin-idx]").forEach((btn) => {
-            btn.addEventListener("click", (e) => {
-              e.stopPropagation();
-              selectedCourseIdx = Number(btn.dataset.pinIdx);
-              setTab("current");
-              renderSchedule();
-            });
-          });
-        }
-      }
-
-      renderSchedule();
-      setInterval(renderSchedule, 1000);
-    })();
-  </script>
-</body>
-</html>
+          departures: ["12:30:00", "13:30:00", "14:30:00", "15:30:00", "16:30:
