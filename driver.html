@@ -122,7 +122,14 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged,
+      setPersistence,
+      browserSessionPersistence
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getDatabase, ref, update, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const firebaseConfig = {
@@ -145,6 +152,10 @@
     const auth = getAuth(app);
     const db = getDatabase(app);
 
+    try {
+      await setPersistence(auth, browserSessionPersistence);
+    } catch (_) {}
+
     const authView = document.getElementById("authView");
     const consoleView = document.getElementById("consoleView");
     const loginForm = document.getElementById("loginForm");
@@ -161,11 +172,34 @@
     let courses = [];
     let currentCourseIndex = -1;
     let courseLoggedOut = false;
+    let courseActivatedByUser = false;
     let manualLock = false;
     let pendingNextIndex = null;
     let dismissedNextIndex = null;
     let lastPublishedCourseId = "";
     let unsubs = [];
+
+    function loggedOutStorageKey(uid) {
+      return `srg_course_logged_out_${uid || "anon"}`;
+    }
+
+    function readLoggedOutFlag(uid) {
+      try {
+        return sessionStorage.getItem(loggedOutStorageKey(uid)) === "1";
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function writeLoggedOutFlag(uid, val) {
+      try {
+        if (val) {
+          sessionStorage.setItem(loggedOutStorageKey(uid), "1");
+        } else {
+          sessionStorage.removeItem(loggedOutStorageKey(uid));
+        }
+      } catch (_) {}
+    }
 
     function resolvePassengerLine(dir) {
       const explicit = String(dir?.passengerLine || "").trim();
@@ -279,11 +313,12 @@
     }
 
     function publishActiveCourseToTram(course, force = false) {
-      if (!auth.currentUser || !course || courseLoggedOut) return;
+      if (!auth.currentUser || !course || courseLoggedOut || !courseActivatedByUser) return;
       if (!force && lastPublishedCourseId === course.id) return;
       lastPublishedCourseId = course.id;
       update(ref(db, "tram"), {
         courseActive: true,
+        courseLoggedOut: false,
         activeDirectionKey: course.directionKey,
         lineCode: course.lineCode,
         directionLabel: course.label,
@@ -322,7 +357,7 @@
         return null;
       }
 
-      if (courseLoggedOut) {
+      if (courseLoggedOut || !courseActivatedByUser) {
         pendingNextIndex = null;
         coursePrompt.classList.remove("visible");
         return null;
@@ -403,6 +438,8 @@
       const idx = Number(courseSelect.value);
       if (!Number.isNaN(idx) && courses[idx]) {
         courseLoggedOut = false;
+        courseActivatedByUser = true;
+        if (auth.currentUser) writeLoggedOutFlag(auth.currentUser.uid, false);
         currentCourseIndex = idx;
         manualLock = true;
         dismissedNextIndex = null;
@@ -416,6 +453,8 @@
     document.getElementById("confirmNextBtn").addEventListener("click", () => {
       if (pendingNextIndex !== null) {
         courseLoggedOut = false;
+        courseActivatedByUser = true;
+        if (auth.currentUser) writeLoggedOutFlag(auth.currentUser.uid, false);
         currentCourseIndex = pendingNextIndex;
         manualLock = false;
         pendingNextIndex = null;
@@ -448,15 +487,18 @@
     async function logoutCourse() {
       stopGps();
       courseLoggedOut = true;
+      courseActivatedByUser = false;
       pendingNextIndex = null;
       dismissedNextIndex = null;
       lastPublishedCourseId = "";
       coursePrompt.classList.remove("visible");
 
       if (auth.currentUser) {
+        writeLoggedOutFlag(auth.currentUser.uid, true);
         await update(ref(db, "tram"), {
           active: false,
           courseActive: false,
+          courseLoggedOut: true,
           lat: null,
           lng: null,
           speed: null,
@@ -478,6 +520,8 @@
       if (!("geolocation" in navigator)) return;
       stopGps();
       courseLoggedOut = false;
+      courseActivatedByUser = true;
+      if (auth.currentUser) writeLoggedOutFlag(auth.currentUser.uid, false);
       document.getElementById("lcdGps").textContent = "GPS: INIT...";
       const activeCourse = courses[currentCourseIndex];
       publishActiveCourseToTram(activeCourse, true);
@@ -491,6 +535,7 @@
           update(ref(db, "tram"), {
             active: true,
             courseActive: true,
+            courseLoggedOut: false,
             lat,
             lng,
             speed: typeof speed === "number" ? speed : 0,
@@ -553,6 +598,10 @@
         return;
       }
 
+      courseLoggedOut = readLoggedOutFlag(user.uid);
+      courseActivatedByUser = !courseLoggedOut;
+      selectLineZeroCourse();
+
       try {
         const token = await user.getIdToken();
         document.getElementById("jwtBadge").textContent = `JWT: OK (${token.slice(0, 8)}…)`;
@@ -564,7 +613,7 @@
         onValue(ref(db, "schedule"), (snap) => {
           const prevKey = currentCourseIndex >= 0 ? (courses[currentCourseIndex]?.directionKey || "") : "";
           courses = buildCourses(snap.val() || {});
-          if (courseLoggedOut) {
+          if (courseLoggedOut || !courseActivatedByUser) {
             selectLineZeroCourse();
           } else if (prevKey) {
             const matchedIdx = courses.findIndex((c) => c.directionKey === prevKey);
@@ -588,9 +637,20 @@
             delaySec = d.delaySec;
             document.getElementById("delayLabel").textContent = `Odchyłka: ${delaySec >= 0 ? "+" : ""}${delaySec} s`;
           }
-          if (d.courseActive === false) {
+          if (d.courseLoggedOut === true || d.courseActive === false) {
             courseLoggedOut = true;
+            courseActivatedByUser = false;
+            writeLoggedOutFlag(user.uid, true);
             selectLineZeroCourse();
+          } else if (d.courseActive === true && d.activeDirectionKey) {
+            courseLoggedOut = false;
+            courseActivatedByUser = true;
+            writeLoggedOutFlag(user.uid, false);
+            const matchedIdx = courses.findIndex((c) => c.directionKey === d.activeDirectionKey);
+            if (matchedIdx !== -1) {
+              currentCourseIndex = matchedIdx;
+              rebuildCourseSelect();
+            }
           }
           if (isInLodz(d.lat, d.lng)) {
             tramPos = { active: Boolean(d.active), lat: d.lat, lng: d.lng };
