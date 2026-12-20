@@ -14,7 +14,7 @@
       color: #f3f5f8;
     }
     header {
-      padding: 14px 18px;
+      padding: 12px 18px;
       background: #1a1e26;
       border-bottom: 1px solid #2b3240;
       display: flex;
@@ -23,7 +23,29 @@
       align-items: center;
       justify-content: space-between;
     }
+    .header-left {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
     h1 { margin: 0; font-size: 18px; }
+    .tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid #2b3240;
+      background: #141820;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #fff;
+    }
     .badge {
       padding: 5px 10px;
       border-radius: 999px;
@@ -33,7 +55,7 @@
     }
     .badge.live { background: #166534; color: #dcfce7; }
     .badge.off { background: #7f1d1d; color: #fee2e2; }
-    #map { width: 100%; height: 62vh; min-height: 320px; }
+    #map { width: 100%; height: 60vh; min-height: 300px; }
     .panel {
       max-width: 960px;
       margin: 16px auto;
@@ -55,6 +77,14 @@
       color: #e2e8f0;
       font-size: 14px;
     }
+    .course-line {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #141820;
+      border: 1px solid #2b3240;
+      font-size: 14px;
+    }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td {
       padding: 8px 10px;
@@ -62,58 +92,49 @@
       text-align: left;
     }
     .meta { font-size: 12px; color: #9aa5b4; margin-top: 8px; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
   <header>
-    <h1>Tramwaj Sanok — na żywo</h1>
+    <div class="header-left">
+      <h1>Tramwaj Sanok — na żywo</h1>
+      <nav class="tabs" aria-label="Widoki">
+        <button id="btnMapTab" class="tab-btn active" type="button">Mapa i kurs</button>
+        <button id="btnScheduleTab" class="tab-btn" type="button">Rozkład jazdy</button>
+      </nav>
+    </div>
     <div id="statusBadge" class="badge off">Poza trasą</div>
   </header>
 
-  <div id="map"></div>
-
-  <div class="panel">
-    <div class="card">
-      <h2>Komunikat</h2>
-      <div id="messageBox" class="notice">Tramwaj jest obecnie poza trasą lub zjechał do zajezdni.</div>
-      <div id="updatedBox" class="meta">Brak aktywnej transmisji GPS.</div>
+  <div id="mapView">
+    <div id="map"></div>
+    <div class="panel">
+      <div id="liveCard" class="card">
+        <h2>Bieżący kurs i komunikat</h2>
+        <div id="messageBox" class="notice">Tramwaj jest obecnie poza trasą lub zjechał do zajezdni.</div>
+        <div id="currentCourseBox" class="course-line">Ładowanie kursu...</div>
+        <div id="updatedBox" class="meta">Brak aktywnej transmisji GPS.</div>
+      </div>
     </div>
+  </div>
 
+  <div id="scheduleView" class="panel hidden">
     <div class="card">
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <h2 id="scheduleTitle" style="margin:0;">Rozkład jazdy wagonu</h2>
-        <span id="courseBadge" class="badge">Oczekiwanie</span>
-      </div>
-
-      <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <button id="tabCurrent" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #3b465a;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">
-          Bieżący kurs
-        </button>
-        <button id="tabAll" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #2b3240;background:#141820;color:#cbd5e1;font-weight:600;cursor:pointer;">
-          Rozkład jazdy
-        </button>
-      </div>
-
-      <div id="viewCurrent">
-        <div id="currentCourseBox" class="notice" style="margin-bottom:12px;">Ładowanie rozkładu...</div>
-        <ul id="courseStopsList" style="list-style:none;margin:0;padding:0;display:grid;gap:8px;"></ul>
-      </div>
-
-      <div id="viewAll" style="display:none;">
-        <table>
-          <thead>
-            <tr>
-              <th>Godziny</th>
-              <th>Relacja</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="scheduleBody"></tbody>
-        </table>
-      </div>
-
+      <h2 id="scheduleTitle">Rozkład jazdy wagonu</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Godziny</th>
+            <th>Relacja</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="scheduleBody"></tbody>
+      </table>
       <div class="meta">Strona nie zbiera danych pasażerów, nie używa cookies śledzących ani analityki.</div>
     </div>
+  </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module">
@@ -182,6 +203,99 @@
       const speedStr = typeof data.speedKmh === "number" ? ` · ${data.speedKmh} km/h` : "";
       updBox.textContent = `Ostatnia aktualizacja: ${timeStr}${speedStr}`;
     });
+
+    // Zakładki + rotacja kursów
+    const btnMapTab = document.getElementById("btnMapTab");
+    const btnScheduleTab = document.getElementById("btnScheduleTab");
+    const mapView = document.getElementById("mapView");
+    const scheduleView = document.getElementById("scheduleView");
+
+    btnMapTab.addEventListener("click", () => {
+      mapView.classList.remove("hidden");
+      scheduleView.classList.add("hidden");
+      btnMapTab.classList.add("active");
+      btnScheduleTab.classList.remove("active");
+      setTimeout(() => map.invalidateSize(), 50);
+    });
+
+    btnScheduleTab.addEventListener("click", () => {
+      scheduleView.classList.remove("hidden");
+      mapView.classList.add("hidden");
+      btnScheduleTab.classList.add("active");
+      btnMapTab.classList.remove("active");
+    });
+
+    const ROUTE_LABEL = "Północna / Park Staromiejski / Plac Niepodległości";
+    const COURSES = [
+      { start: "12:00", end: "12:30", route: ROUTE_LABEL },
+      { start: "12:45", end: "13:15", route: ROUTE_LABEL },
+      { start: "13:30", end: "14:00", route: ROUTE_LABEL },
+      { start: "14:15", end: "14:45", route: ROUTE_LABEL }
+    ];
+
+    const toMin = (hhmm) => {
+      const [h, m] = hhmm.split(":").map(Number);
+      return h * 60 + m;
+    };
+
+    const fmtDiff = (mins) => {
+      if (mins <= 0) return "za chwilę";
+      if (mins < 60) return `za ${mins} min`;
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return m ? `za ${h} godz. ${m} min` : `za ${h} godz.`;
+    };
+
+    function renderSchedule() {
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+
+      let liveIdx = -1;
+      let nextIdx = -1;
+      COURSES.forEach((c, i) => {
+        const s = toMin(c.start);
+        const e = toMin(c.end);
+        if (nowMin >= s && nowMin < e) liveIdx = i;
+        else if (nextIdx === -1 && nowMin < s) nextIdx = i;
+      });
+
+      const currentBox = document.getElementById("currentCourseBox");
+      const bodyEl = document.getElementById("scheduleBody");
+      const titleEl = document.getElementById("scheduleTitle");
+
+      if (titleEl) titleEl.textContent = `Rozkład jazdy wagonu (${COURSES[0]?.start || ""})`;
+
+      if (liveIdx !== -1) {
+        const cur = COURSES[liveIdx];
+        const left = toMin(cur.end) - nowMin;
+        currentBox.innerHTML = `<strong>Trwa kurs: ${cur.start} – ${cur.end}</strong> · ${cur.route} (koniec za ${left} min)`;
+      } else if (nextIdx !== -1) {
+        const nxt = COURSES[nextIdx];
+        currentBox.innerHTML = `<strong>Przerwa</strong> · Następny kurs: <strong>${nxt.start} – ${nxt.end}</strong> (${fmtDiff(toMin(nxt.start) - nowMin)})`;
+      } else {
+        currentBox.textContent = "Wszystkie zaplanowane kursy na dziś zakończyły się.";
+      }
+
+      bodyEl.innerHTML = COURSES.map((c, i) => {
+        const s = toMin(c.start);
+        const e = toMin(c.end);
+        let status = "Zaplanowany";
+        let style = "";
+        if (i === liveIdx) {
+          status = "● Trwa teraz";
+          style = ' style="background:#16653433;font-weight:600;"';
+        } else if (nowMin >= e) {
+          status = "Zakończony";
+          style = ' style="opacity:.55;"';
+        } else if (i === nextIdx) {
+          status = `Następny (${fmtDiff(s - nowMin)})`;
+        }
+        return `<tr${style}><td>${c.start} – ${c.end}</td><td>${c.route}</td><td>${status}</td></tr>`;
+      }).join("");
+    }
+
+    renderSchedule();
+    setInterval(renderSchedule, 15000);
   </script>
 </body>
 </html>
