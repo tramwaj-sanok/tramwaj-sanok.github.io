@@ -180,7 +180,7 @@
     <section class="info-bar">
       <div class="info-card">
         <span class="sub">Bieżący kurs</span>
-        <strong id="routeInfo">T01/ · Łódź Fabryczna</strong>
+        <strong id="routeInfo">Brak aktywnego rozkładu</strong>
       </div>
       <div class="info-card">
         <span class="sub">Najbliższy / aktualny przystanek</span>
@@ -195,7 +195,7 @@
     <section class="timetable-card">
       <div class="timetable-head">
         <h2>Rozkład jazdy</h2>
-        <span id="timetableMeta" class="sub">Ładowanie rozkładu...</span>
+        <span id="timetableMeta" class="sub">Brak kursów w węźle schedule</span>
       </div>
       <div id="coursesGrid" class="courses-grid"></div>
       <div id="stopsStrip" class="stops-strip"></div>
@@ -230,16 +230,7 @@
     const DWELL_STEP_SEC = 30;
     const TOLERANCE_SEC = 30;
 
-    const FALLBACK_SCHEDULE = {
-      directions: {
-        to_center: {
-          label: "Łódź Fabryczna",
-          line: "T01/",
-          departures: ["12:00:00", "13:00:00", "14:15:00", "15:00:00", "16:00:00"],
-          stops: ["Pl. Wolności", "Piotrkowska Centrum", "Łódź Fabryczna"]
-        }
-      }
-    };
+    const EMPTY_SCHEDULE = { directions: {} };
 
     const mapNotice = document.getElementById("mapNotice");
     function showMapNotice(text) {
@@ -315,7 +306,7 @@
     let showStops = true;
     let hasCenteredOnTram = false;
     let stopsCache = {};
-    let scheduleCache = FALLBACK_SCHEDULE;
+    let scheduleCache = EMPTY_SCHEDULE;
     let tramState = { active: false, lat: null, lng: null, delaySec: 0 };
 
     function syncMapSize(fitIfIdle = false) {
@@ -438,11 +429,11 @@
       Object.entries(dirsObj || {}).forEach(([key, dir]) => {
         if (!dir || typeof dir !== "object") return;
         const deps = Array.isArray(dir.departures)
-          ? dir.departures
-          : dir.departures ? Object.values(dir.departures) : [];
+          ? dir.departures.filter(Boolean)
+          : dir.departures ? Object.values(dir.departures).filter(Boolean) : [];
         const stops = Array.isArray(dir.stops)
           ? dir.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean)
-          : ["Pl. Wolności", "Piotrkowska Centrum", "Łódź Fabryczna"];
+          : [];
 
         deps.forEach((start) => {
           const startSec = toSec(start);
@@ -453,7 +444,7 @@
           const endSec = stopTimes.length ? stopTimes[stopTimes.length - 1].dep : startSec + 60;
           list.push({
             key,
-            line: dir.line || "T01/",
+            line: dir.line || "",
             label: dir.label || key,
             startSec,
             endSec,
@@ -476,32 +467,50 @@
       const currentCourse =
         courses.find((c) => nowSec >= c.startSec && nowSec <= c.endSec) ||
         courses.find((c) => nowSec < c.startSec) ||
-        courses[courses.length - 1] ||
         null;
 
       const coursesGrid = document.getElementById("coursesGrid");
       const stopsStrip = document.getElementById("stopsStrip");
       const timetableMeta = document.getElementById("timetableMeta");
 
-      if (!currentCourse) {
-        document.getElementById("routeInfo").textContent = "Brak kursu";
-        document.getElementById("stopInfo").textContent = "—";
-        timetableMeta.textContent = "Brak wpisów w rozkładzie";
-        coursesGrid.innerHTML = "";
+      const nearestPin = tramState.active && isInLodz(tramState.lat, tramState.lng)
+        ? findNearestStopByCoords(tramState.lat, tramState.lng)
+        : null;
+
+      if (!courses.length) {
+        document.getElementById("routeInfo").textContent = "Brak aktywnego rozkładu";
+        document.getElementById("stopInfo").textContent =
+          nearestPin && nearestPin.dist <= 180
+            ? `${nearestPin.name} (${Math.round(nearestPin.dist)} m)`
+            : "—";
+        timetableMeta.textContent = "Dodaj kursy w panelu admina (schedule)";
+        coursesGrid.innerHTML = '<div class="sub">Brak zdefiniowanych kursów.</div>';
+        stopsStrip.innerHTML = "";
+      } else if (!currentCourse) {
+        document.getElementById("routeInfo").textContent = "Koniec dzisiejszych kursów";
+        document.getElementById("stopInfo").textContent =
+          nearestPin && nearestPin.dist <= 180
+            ? `${nearestPin.name} (${Math.round(nearestPin.dist)} m)`
+            : "—";
+        timetableMeta.textContent = `Kursów w rozkładzie: ${courses.length}`;
+        coursesGrid.innerHTML = courses.map((c) => `
+          <div class="course-pill">
+            <span class="time mono">${fromSec(c.startSec)} → ${fromSec(c.endSec)}</span>
+            <span>${[c.line, c.label].filter(Boolean).join(" ")}</span>
+          </div>
+        `).join("");
         stopsStrip.innerHTML = "";
       } else {
         document.getElementById("routeInfo").textContent =
-          `${currentCourse.line} · ${currentCourse.label}`;
+          [currentCourse.line, currentCourse.label].filter(Boolean).join(" · ") || "Kurs";
 
         let stopIdx = currentCourse.stops.findIndex((s) => nowSec <= s.dep + delay);
-        if (stopIdx === -1) stopIdx = currentCourse.stops.length - 1;
-
-        const nearestPin = tramState.active && isInLodz(tramState.lat, tramState.lng)
-          ? findNearestStopByCoords(tramState.lat, tramState.lng)
-          : null;
+        if (stopIdx === -1) stopIdx = Math.max(0, currentCourse.stops.length - 1);
 
         let activeStopName = currentCourse.stops[stopIdx]?.name || "—";
-        let stopLabel = `${stopIdx + 1}/${currentCourse.stops.length} · ${activeStopName}`;
+        let stopLabel = currentCourse.stops.length
+          ? `${stopIdx + 1}/${currentCourse.stops.length} · ${activeStopName}`
+          : "—";
 
         if (nearestPin && nearestPin.dist <= 180) {
           const matchedIdx = currentCourse.stops.findIndex(
@@ -513,15 +522,16 @@
         }
 
         document.getElementById("stopInfo").textContent = stopLabel;
+        const depTime = currentCourse.stops[stopIdx]?.dep ?? currentCourse.startSec;
         timetableMeta.textContent =
-          `Kurs ${fromSec(currentCourse.startSec)}–${fromSec(currentCourse.endSec)} · odjazd przystanku: ${fromSec((currentCourse.stops[stopIdx]?.dep || currentCourse.startSec) + delay)}`;
+          `Kurs ${fromSec(currentCourse.startSec)}–${fromSec(currentCourse.endSec)} · odjazd przystanku: ${fromSec(depTime + delay)}`;
 
         coursesGrid.innerHTML = courses.map((c) => {
           const isCur = c === currentCourse;
           return `
             <div class="course-pill ${isCur ? "is-current" : ""}">
               <span class="time mono">${fromSec(c.startSec)} → ${fromSec(c.endSec)}</span>
-              <span>${c.line} ${c.label}</span>
+              <span>${[c.line, c.label].filter(Boolean).join(" ")}</span>
             </div>
           `;
         }).join("");
@@ -612,7 +622,7 @@
 
       onValue(ref(db, "schedule"), (snap) => {
         const val = snap.val();
-        if (val) scheduleCache = val;
+        scheduleCache = val && typeof val === "object" ? val : EMPTY_SCHEDULE;
         renderTimetableAndStatus();
       });
     } catch (err) {
