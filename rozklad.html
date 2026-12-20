@@ -41,7 +41,7 @@
     }
     .login-card h1 { margin: 0; font-size: 20px; }
 
-    #editorView { display: none; max-width: 1220px; margin: 0 auto; padding: 14px; gap: 14px; }
+    #editorView { display: none; max-width: 1240px; margin: 0 auto; padding: 14px; gap: 14px; }
 
     header {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -80,39 +80,40 @@
       width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border-2);
       background: var(--panel-2); color: var(--text); font-size: 14px; font-family: inherit;
     }
+    input.time-input { width: 128px; padding: 7px 9px; font-size: 13px; }
     textarea { min-height: 120px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 
     button {
-      padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border-2);
+      padding: 8px 12px; border-radius: 9px; border: 1px solid var(--border-2);
       background: #1e293b; color: var(--text); font-weight: 700; font-size: 12px; cursor: pointer;
     }
-    button:disabled { opacity: 0.6; cursor: wait; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
     button.primary { background: var(--accent); border-color: var(--accent-2); }
     button.ok { background: var(--ok); border-color: var(--ok-2); }
     button.danger { background: #2b0d12; border-color: var(--danger); color: #fecaca; }
 
-    .list-box { display: grid; gap: 6px; }
-    .list-row {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 8px; padding: 8px 10px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--border); font-size: 13px;
+    .stops-box { display: grid; gap: 8px; }
+    .stop-card {
+      display: grid; gap: 8px;
+      padding: 10px 12px; border-radius: 10px;
+      background: var(--panel-2); border: 1px solid var(--border-2);
     }
-
+    .stop-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
-      display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
-      border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border-2); font-size: 12px;
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px;
+      border-radius: 999px; background: #111827; border: 1px solid var(--border-2); font-size: 12px;
     }
-    .chip button { padding: 0 4px; border: 0; background: transparent; color: #fca5a5; font-size: 14px; line-height: 1; }
-
-    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cbd5e1; }
-    .checkbox-row input { width: auto; }
+    .chip button { padding: 0 3px; border: 0; background: transparent; color: #fca5a5; font-size: 14px; line-height: 1; }
   </style>
 </head>
 <body>
   <section id="authView">
     <form id="loginForm" class="login-card" novalidate>
       <h1>Rozkłady — logowanie</h1>
-      <div class="muted">Zapisane trasy trafiają automatycznie do sterownika i pasażera.</div>
+      <div class="muted">Godziny dodane przy przystanku zapisują się od razu do Firebase.</div>
       <label class="field">E-mail <input id="emailInput" type="email" autocomplete="username" required /></label>
       <label class="field">Hasło <input id="passwordInput" type="password" autocomplete="current-password" required /></label>
       <button id="loginBtn" class="primary" type="submit">Zaloguj</button>
@@ -123,7 +124,7 @@
   <main id="editorView">
     <header>
       <div>
-        <h1>Rozkłady — trasy i godziny</h1>
+        <h1>Rozkłady — przystanki i godziny odjazdów</h1>
         <div id="sessionInfo" class="muted">Niepołączono</div>
       </div>
       <div class="nav-links">
@@ -166,35 +167,18 @@
 
         <hr style="width:100%;border:0;border-top:1px solid var(--border);margin:4px 0;" />
 
-        <h2>Przystanki na trasie</h2>
+        <h2>Przystanki i ich godziny odjazdów (auto-zapis)</h2>
         <div class="row">
           <label class="field field-grow">
-            Nazwa przystanku
+            Nazwa nowego przystanku
             <input id="stopNameInput" type="text" placeholder="np. Piotrkowska Centrum" />
           </label>
-          <button id="addStopBtn" class="primary" type="button">Dodaj przystanek</button>
+          <button id="addStopBtn" class="primary" type="button">Dodaj i zapisz przystanek</button>
         </div>
-        <div id="stopsEditorList" class="list-box"></div>
-
-        <hr style="width:100%;border:0;border-top:1px solid var(--border);margin:4px 0;" />
-
-        <h2>Godziny odjazdów (kursy)</h2>
-        <div class="row">
-          <label class="field field-grow">
-            Godzina (HH:MM lub HH:MM:SS)
-            <input id="depInput" type="text" placeholder="np. 17:15:00" />
-          </label>
-          <button id="addDepBtn" class="primary" type="button">Dodaj godzinę</button>
-        </div>
-        <div id="depsChips" class="chips"></div>
-
-        <label class="checkbox-row">
-          <input id="syncStopsCheck" type="checkbox" checked />
-          <span>Dopisz nowe przystanki do <code>stops</code> (bez nadpisywania istniejących współrzędnych)</span>
-        </label>
+        <div id="stopsEditorList" class="stops-box"></div>
 
         <div class="row">
-          <button id="saveRouteBtn" class="ok" type="button">Zapisz i wyślij do sterownika</button>
+          <button id="saveMetaBtn" class="ok" type="button">Zapisz dane trasy</button>
           <button id="deleteRouteBtn" class="danger" type="button">Usuń trasę</button>
           <span id="saveStatus" class="muted"></span>
         </div>
@@ -235,7 +219,8 @@
 
     let directions = {};
     let activeKey = "";
-    let draft = { line: "", passengerLine: "", label: "", stops: [], departures: [] };
+    let draft = { line: "", passengerLine: "", label: "", stops: [], stopTimes: {} };
+    let isSaving = false;
     let unsubSchedule = null;
 
     function slugKey(str) {
@@ -264,17 +249,94 @@
     function normalizeTime(val) {
       const clean = String(val || "").trim();
       if (!clean) return "";
-      const parts = clean.split(":").map((n) => n.trim());
-      if (parts.length === 2) return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}:00`;
-      if (parts.length === 3) return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}:${parts[2].padStart(2, "0")}`;
-      return clean;
+      const match = clean.match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/);
+      if (!match) return "";
+      const h = Number(match[1]);
+      const m = Number(match[2]);
+      const s = Number(match[3] || 0);
+      if (h > 23 || m > 59 || s > 59) return "";
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function getCurrentKey() {
+      const raw = document.getElementById("routeKey").value.trim();
+      return slugKey(raw) || activeKey || "kierunek_1";
+    }
+
+    function buildPayload() {
+      const line = document.getElementById("routeLine").value.trim();
+      const label = document.getElementById("routeLabel").value.trim();
+      const passengerLine = defaultPassengerLine(
+        line,
+        document.getElementById("routePassengerLine").value
+      );
+
+      const cleanStopTimes = {};
+      const allDeparturesSet = new Set();
+
+      draft.stops.forEach((name) => {
+        const list = Array.isArray(draft.stopTimes[name]) ? [...draft.stopTimes[name]] : [];
+        const sorted = [...new Set(list.map(normalizeTime).filter(Boolean))].sort();
+        cleanStopTimes[name] = sorted;
+        sorted.forEach((t) => allDeparturesSet.add(t));
+      });
+
+      return {
+        line,
+        passengerLine,
+        label,
+        stops: [...draft.stops],
+        stopTimes: cleanStopTimes,
+        departures: [...allDeparturesSet].sort(),
+        updatedAt: Date.now()
+      };
+    }
+
+    async function persistRouteNow(reason = "Zapisano") {
+      if (!auth.currentUser) return;
+      const key = getCurrentKey();
+      const payload = buildPayload();
+
+      isSaving = true;
+      try {
+        await set(ref(db, `schedule/directions/${key}`), payload);
+        if (activeKey && activeKey !== key && directions[activeKey]) {
+          await remove(ref(db, `schedule/directions/${activeKey}`));
+        }
+        await update(ref(db, "scheduleMeta"), {
+          lastDirectionKey: key,
+          updatedAt: Date.now()
+        });
+
+        const snap = await get(ref(db, "stops"));
+        const existing = snap.val() || {};
+        const existingNames = new Set(
+          Object.values(existing).map((s) => String(s?.name || "").trim().toLowerCase())
+        );
+        for (const name of draft.stops) {
+          if (!existingNames.has(name.toLowerCase())) {
+            const sk = slugKey(name) || `stop_${Date.now().toString().slice(-4)}`;
+            await set(ref(db, `stops/${sk}`), { name, lat: null, lng: null, toleranceSec: 30 });
+          }
+        }
+
+        activeKey = key;
+        directions[key] = payload;
+        renderRoutesList();
+        updateJsonPreview();
+        saveStatus.innerHTML = `<span class="ok-txt">${reason} (${key} · mapa: ${payload.passengerLine || "—"})</span>`;
+      } catch (err) {
+        saveStatus.innerHTML = `<span class="err">Błąd zapisu: ${err?.message || err}</span>`;
+      } finally {
+        isSaving = false;
+      }
     }
 
     function loadDraftFromKey(key) {
       activeKey = key || "";
       const src = directions[activeKey];
       if (!src) {
-        draft = { line: "", passengerLine: "", label: "", stops: [], departures: [] };
+        draft = { line: "", passengerLine: "", label: "", stops: [], stopTimes: {} };
         document.getElementById("routeKey").value = activeKey;
         document.getElementById("routeLine").value = "";
         document.getElementById("routePassengerLine").value = "";
@@ -282,14 +344,18 @@
       } else {
         const stops = Array.isArray(src.stops)
           ? src.stops.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean) : [];
-        const deps = Array.isArray(src.departures) ? src.departures.filter(Boolean)
-          : src.departures ? Object.values(src.departures).filter(Boolean) : [];
+        const fallbackDeps = Array.isArray(src.departures) ? src.departures.filter(Boolean) : [];
+        const stopTimes = {};
+        stops.forEach((name, idx) => {
+          const fromMap = src.stopTimes && Array.isArray(src.stopTimes[name]) ? src.stopTimes[name] : null;
+          stopTimes[name] = fromMap ? [...fromMap] : (idx === 0 ? [...fallbackDeps] : []);
+        });
         draft = {
           line: src.line || "",
           passengerLine: resolvePassengerLineDraft(src),
           label: src.label || "",
-          stops: [...stops],
-          departures: [...deps]
+          stops,
+          stopTimes
         };
         document.getElementById("routeKey").value = activeKey;
         document.getElementById("routeLine").value = draft.line;
@@ -297,7 +363,7 @@
         document.getElementById("routeLabel").value = draft.label;
       }
       renderRoutesList();
-      renderDraftLists();
+      renderStopsEditor();
       updateJsonPreview();
     }
 
@@ -319,152 +385,146 @@
             <strong>Linia ${d.line || "—"} → mapa ${resolvePassengerLineDraft(d) || "—"} · ${d.label || k}</strong>
             <div class="muted mono">${k}</div>
           </div>
-          <span class="muted mono">${Array.isArray(d.departures) ? d.departures.length : 0} kursów</span>
+          <span class="muted mono">${Array.isArray(d.stops) ? d.stops.length : 0} przyst.</span>
         `;
         btn.addEventListener("click", () => loadDraftFromKey(k));
         box.appendChild(btn);
       });
     }
 
-    function renderDraftLists() {
-      const stopsBox = document.getElementById("stopsEditorList");
-      stopsBox.innerHTML = draft.stops.length ? "" : '<div class="muted">Brak przystanków.</div>';
+    function renderStopsEditor() {
+      const box = document.getElementById("stopsEditorList");
+      if (!draft.stops.length) {
+        box.innerHTML = '<div class="muted">Brak przystanków. Dodaj pierwszy przystanek powyżej.</div>';
+        return;
+      }
+      box.innerHTML = "";
 
       draft.stops.forEach((name, idx) => {
-        const row = document.createElement("div");
-        row.className = "list-row";
-        row.innerHTML = `
-          <span><strong class="mono">${idx + 1}.</strong> ${name}</span>
-          <div class="row">
-            <button type="button" data-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
-            <button type="button" data-down="${idx}" ${idx === draft.stops.length - 1 ? "disabled" : ""}>↓</button>
-            <button type="button" class="danger" data-rm="${idx}">Usuń</button>
+        const times = Array.isArray(draft.stopTimes[name]) ? draft.stopTimes[name] : [];
+        const card = document.createElement("div");
+        card.className = "stop-card";
+
+        const chipsHtml = times.length
+          ? times.map((t, tIdx) =>
+              `<span class="chip mono">${t}<button type="button" data-rm-time="${tIdx}" title="Usuń godzinę">×</button></span>`
+            ).join("")
+          : '<span class="muted">Brak godzin odjazdu dla tego przystanku.</span>';
+
+        card.innerHTML = `
+          <div class="stop-head">
+            <div><strong class="mono">${idx + 1}.</strong> <strong>${name}</strong></div>
+            <div class="row">
+              <button type="button" data-up="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+              <button type="button" data-down="${idx}" ${idx === draft.stops.length - 1 ? "disabled" : ""}>↓</button>
+              <button type="button" class="danger" data-rm-stop="${idx}">Usuń przystanek</button>
+            </div>
           </div>
+          <div class="row">
+            <input type="text" class="time-input mono" placeholder="HH:MM lub HH:MM:SS" />
+            <button type="button" class="ok" data-add-time="1">+ Dodaj godzinę (auto-zapis)</button>
+          </div>
+          <div class="chips">${chipsHtml}</div>
         `;
-        row.querySelector("[data-up]")?.addEventListener("click", () => {
+
+        const timeInput = card.querySelector(".time-input");
+        const addTimeBtn = card.querySelector("[data-add-time]");
+
+        const addTime = async () => {
+          const norm = normalizeTime(timeInput.value);
+          if (!norm) {
+            saveStatus.innerHTML = '<span class="err">Wpisz poprawną godzinę (np. 17:15 lub 17:15:00).</span>';
+            return;
+          }
+          const list = Array.isArray(draft.stopTimes[name]) ? [...draft.stopTimes[name]] : [];
+          if (!list.includes(norm)) {
+            list.push(norm);
+            list.sort();
+          }
+          draft.stopTimes[name] = list;
+          timeInput.value = "";
+          renderStopsEditor();
+          await persistRouteNow(`Dodano ${norm} dla „${name}”`);
+        };
+
+        addTimeBtn.addEventListener("click", addTime);
+        timeInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); addTime(); }
+        });
+
+        card.querySelectorAll("[data-rm-time]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const tIdx = Number(btn.dataset.rmTime);
+            const list = Array.isArray(draft.stopTimes[name]) ? [...draft.stopTimes[name]] : [];
+            const removed = list.splice(tIdx, 1)[0];
+            draft.stopTimes[name] = list;
+            renderStopsEditor();
+            await persistRouteNow(`Usunięto ${removed || "godzinę"} z „${name}”`);
+          });
+        });
+
+        card.querySelector("[data-up]")?.addEventListener("click", async () => {
           [draft.stops[idx - 1], draft.stops[idx]] = [draft.stops[idx], draft.stops[idx - 1]];
-          renderDraftLists(); updateJsonPreview();
+          renderStopsEditor();
+          await persistRouteNow("Zmieniono kolejność przystanków");
         });
-        row.querySelector("[data-down]")?.addEventListener("click", () => {
+
+        card.querySelector("[data-down]")?.addEventListener("click", async () => {
           [draft.stops[idx + 1], draft.stops[idx]] = [draft.stops[idx], draft.stops[idx + 1]];
-          renderDraftLists(); updateJsonPreview();
+          renderStopsEditor();
+          await persistRouteNow("Zmieniono kolejność przystanków");
         });
-        row.querySelector("[data-rm]")?.addEventListener("click", () => {
+
+        card.querySelector("[data-rm-stop]")?.addEventListener("click", async () => {
           draft.stops.splice(idx, 1);
-          renderDraftLists(); updateJsonPreview();
+          delete draft.stopTimes[name];
+          renderStopsEditor();
+          await persistRouteNow(`Usunięto przystanek „${name}”`);
         });
-        stopsBox.appendChild(row);
-      });
 
-      const depsBox = document.getElementById("depsChips");
-      depsBox.innerHTML = draft.departures.length ? "" : '<span class="muted">Brak godzin odjazdów.</span>';
-
-      draft.departures.forEach((t, idx) => {
-        const chip = document.createElement("span");
-        chip.className = "chip mono";
-        chip.innerHTML = `${t}<button type="button" aria-label="Usuń godzinę">×</button>`;
-        chip.querySelector("button").addEventListener("click", () => {
-          draft.departures.splice(idx, 1);
-          renderDraftLists(); updateJsonPreview();
-        });
-        depsBox.appendChild(chip);
+        box.appendChild(card);
       });
     }
 
     function updateJsonPreview() {
-      const key = slugKey(document.getElementById("routeKey").value) || activeKey || "trasa";
-      const line = document.getElementById("routeLine").value.trim();
-      const passengerLine = defaultPassengerLine(line, document.getElementById("routePassengerLine").value);
+      const key = getCurrentKey();
       const preview = {
         ...directions,
-        [key]: {
-          line,
-          passengerLine,
-          label: document.getElementById("routeLabel").value.trim(),
-          stops: draft.stops,
-          departures: draft.departures
-        }
+        [key]: buildPayload()
       };
       document.getElementById("jsonPreview").value = JSON.stringify(preview, null, 2);
     }
 
-    document.getElementById("newRouteBtn").addEventListener("click", () => {
-      loadDraftFromKey(`trasa_${Date.now().toString().slice(-4)}`);
-      document.getElementById("routeLine").focus();
+    document.getElementById("newRouteBtn").addEventListener("click", async () => {
+      const newKey = `trasa_${Date.now().toString().slice(-4)}`;
+      loadDraftFromKey(newKey);
+      document.getElementById("routeLine").value = "1";
+      document.getElementById("routePassengerLine").value = "0/1";
+      document.getElementById("routeLabel").value = "1";
+      await persistRouteNow("Utworzono nową trasę");
     });
 
-    document.getElementById("addStopBtn").addEventListener("click", () => {
-      const input = document.getElementById("stopNameInput");
-      const name = input.value.trim();
+    document.getElementById("addStopBtn").addEventListener("click", async () => {
+      const inp = document.getElementById("stopNameInput");
+      const name = inp.value.trim();
       if (!name) return;
-      draft.stops.push(name);
-      input.value = "";
-      renderDraftLists(); updateJsonPreview();
-    });
-
-    document.getElementById("addDepBtn").addEventListener("click", () => {
-      const input = document.getElementById("depInput");
-      const norm = normalizeTime(input.value);
-      if (!norm) return;
-      if (!draft.departures.includes(norm)) {
-        draft.departures.push(norm);
-        draft.departures.sort();
+      if (!draft.stops.includes(name)) {
+        draft.stops.push(name);
       }
-      input.value = "";
-      renderDraftLists(); updateJsonPreview();
+      if (!Array.isArray(draft.stopTimes[name])) {
+        draft.stopTimes[name] = [];
+      }
+      inp.value = "";
+      renderStopsEditor();
+      await persistRouteNow(`Dodano przystanek „${name}”`);
     });
 
     ["routeKey", "routeLine", "routePassengerLine", "routeLabel"].forEach((id) => {
       document.getElementById(id).addEventListener("input", updateJsonPreview);
     });
 
-    document.getElementById("saveRouteBtn").addEventListener("click", async () => {
-      const rawKey = document.getElementById("routeKey").value.trim();
-      const key = slugKey(rawKey) || slugKey(document.getElementById("routeLabel").value) || `trasa_${Date.now().toString().slice(-4)}`;
-      const line = document.getElementById("routeLine").value.trim();
-      const label = document.getElementById("routeLabel").value.trim();
-      const passengerLine = defaultPassengerLine(line, document.getElementById("routePassengerLine").value);
-
-      if (!line && !label) {
-        saveStatus.innerHTML = '<span class="err">Podaj linię lub kierunek.</span>';
-        return;
-      }
-
-      const payload = {
-        line,
-        passengerLine,
-        label,
-        stops: [...draft.stops],
-        departures: [...draft.departures],
-        updatedAt: Date.now()
-      };
-
-      await set(ref(db, `schedule/directions/${key}`), payload);
-      if (activeKey && activeKey !== key && directions[activeKey]) {
-        await remove(ref(db, `schedule/directions/${activeKey}`));
-      }
-
-      await update(ref(db, "scheduleMeta"), {
-        lastDirectionKey: key,
-        updatedAt: Date.now()
-      });
-
-      if (document.getElementById("syncStopsCheck").checked) {
-        const snap = await get(ref(db, "stops"));
-        const existing = snap.val() || {};
-        const existingNames = new Set(
-          Object.values(existing).map((s) => String(s?.name || "").trim().toLowerCase())
-        );
-        for (const name of draft.stops) {
-          if (!existingNames.has(name.toLowerCase())) {
-            const sk = slugKey(name) || `stop_${Date.now().toString().slice(-4)}`;
-            await set(ref(db, `stops/${sk}`), { name, lat: null, lng: null, toleranceSec: 30 });
-          }
-        }
-      }
-
-      activeKey = key;
-      saveStatus.innerHTML = `<span class="ok-txt">Wysłano do sterownika (${key} · mapa: ${passengerLine}).</span>`;
+    document.getElementById("saveMetaBtn").addEventListener("click", () => {
+      persistRouteNow("Zapisano dane trasy");
     });
 
     document.getElementById("deleteRouteBtn").addEventListener("click", async () => {
@@ -501,6 +561,7 @@
       document.getElementById("sessionInfo").textContent = `Zalogowano: ${user.email || user.uid}`;
 
       unsubSchedule = onValue(ref(db, "schedule"), (snap) => {
+        if (isSaving) return;
         const val = snap.val() || {};
         directions = val.directions && typeof val.directions === "object" ? val.directions : {};
         if (!activeKey || !directions[activeKey]) activeKey = Object.keys(directions)[0] || "";
